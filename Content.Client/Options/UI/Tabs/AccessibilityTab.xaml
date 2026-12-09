@@ -34,6 +34,10 @@
                     <CheckBox Name="DisableSinguloWarpCheckBox"
                         Text="{Loc 'ui-options-disable-singulo-warp'}"
                         ToolTip="{Loc 'ui-options-disable-singulo-warp-tooltip'}" />
+                    <!-- Polonium: calmer hallucination screen effects -->
+                    <CheckBox Name="HallucinationReducedMotionCheckBox"
+                        Text="{Loc 'ui-options-hallucination-reduced-motion'}"
+                        ToolTip="{Loc 'ui-options-hallucination-reduced-motion-tooltip'}" />
                 </GridContainer>
                 <Label Text="{Loc 'ui-options-accessibility-header-visuals'}"
                        StyleClasses="LabelKeyText"/>

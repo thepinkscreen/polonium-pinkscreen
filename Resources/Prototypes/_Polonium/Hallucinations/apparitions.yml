@@ -1,0 +1,73 @@
+# Things only a hallucinating player sees. They exist only on that player's client.
+- type: entity
+  abstract: true
+  id: PoloniumHallucinationApparitionBase
+  categories: [ HideSpawnMenu ]
+  components:
+  - type: Sprite
+    drawdepth: Mobs
+    noRot: true
+  - type: HallucinationApparition
+
+- type: entity
+  parent: PoloniumHallucinationApparitionBase
+  id: PoloniumHallucinationShadow
+  name: shadow
+  components:
+  - type: Sprite
+    sprite: Mobs/Ghosts/ghost_human.rsi
+    state: animated
+    color: "#000000cc"
+  - type: HallucinationApparition
+    lifetime: 6
+    vanishDistance: 3
+
+- type: entity
+  parent: PoloniumHallucinationApparitionBase
+  id: PoloniumHallucinationGhost
+  name: ghost
+  components:
+  - type: Sprite
+    sprite: Mobs/Ghosts/ghost_human.rsi
+    state: animated
+    color: "#ffffff99"
+
+- type: entity
+  parent: PoloniumHallucinationApparitionBase
+  id: PoloniumHallucinationRevenant
+  name: revenant
+  components:
+  - type: Sprite
+    sprite: Mobs/Ghosts/revenant.rsi
+    state: idle
+
+- type: entity
+  parent: PoloniumHallucinationApparitionBase
+  id: PoloniumHallucinationSpider
+  name: space spider
+  components:
+  - type: Sprite
+    sprite: Mobs/Animals/spacespider.rsi
+    state: spacespider
+
+- type: entity
+  parent: PoloniumHallucinationApparitionBase
+  id: PoloniumHallucinationCarp
+  name: space carp
+  components:
+  - type: Sprite
+    sprite: Mobs/Aliens/Carps/space.rsi
+    state: alive
+
+- type: entity
+  parent: PoloniumHallucinationApparitionBase
+  id: PoloniumHallucinationXeno
+  name: xeno
+  components:
+  - type: Sprite
+    sprite: Mobs/Aliens/Xenos/runner.rsi
+    state: running
+    offset: 0,0.6
+  - type: HallucinationApparition
+    lifetime: 4
+    vanishDistance: 3

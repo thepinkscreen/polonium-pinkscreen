@@ -42,6 +42,7 @@ public sealed partial class AccessibilityTab : Control
         Control.AddOptionCheckBox(CCVars.DisableNightVisionNoise, DisableNightVisionNoiseCheckBox);
         Control.AddOptionCheckBox(CCVars.DisableRainbowOverlay, DisableRainbowOverlayCheckBox);
         Control.AddOptionCheckBox(CCVars.DisableSinguloWarp, DisableSinguloWarpCheckBox);
+        Control.AddOptionCheckBox(CCVars.HallucinationReducedMotion, HallucinationReducedMotionCheckBox); // Polonium
 
         Control.AddOptionPercentSlider(CCVars.ScreenShakeIntensity, ScreenShakeIntensitySlider);
         Control.AddOptionCheckBox(CCVars.GunClassicCameraRecoil, ClassicGunRecoilCheckBox); // Polonium

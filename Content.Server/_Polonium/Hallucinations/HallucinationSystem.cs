@@ -1,0 +1,209 @@
+using Content.Server.Chat.Managers;
+using Content.Server.Chat.Systems;
+using Content.Shared._Polonium.Hallucinations;
+using Content.Shared._Polonium.Hallucinations.Effects;
+using Content.Shared.Chat;
+using Content.Shared.Examine;
+using Content.Shared.Humanoid;
+using Content.Shared.IdentityManagement;
+using Content.Shared.Mobs.Systems;
+using Content.Shared.Random.Helpers;
+using Content.Shared.StatusEffectNew;
+using Content.Shared.StatusEffectNew.Components;
+using Robust.Shared.Player;
+using Robust.Shared.Prototypes;
+using Robust.Shared.Random;
+using Robust.Shared.Timing;
+using Robust.Shared.Utility;
+
+namespace Content.Server._Polonium.Hallucinations;
+
+/// <summary>
+/// Decides when a hallucinating player hallucinates and what. Runs the server side of a hallucination
+/// (fake speech, status effects) and sends the rest only to that player's client.
+/// </summary>
+public sealed partial class HallucinationSystem : EntitySystem
+{
+    [Dependency] private IChatManager _chatManager = default!;
+    [Dependency] private IGameTiming _timing = default!;
+    [Dependency] private IPrototypeManager _proto = default!;
+    [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private ChatSystem _chat = default!;
+    [Dependency] private EntityLookupSystem _lookup = default!;
+    [Dependency] private ExamineSystemShared _examine = default!;
+    [Dependency] private MobStateSystem _mobState = default!;
+    [Dependency] private StatusEffectsSystem _statusEffects = default!;
+
+    /// <summary>
+    /// How many hallucinations are tried when the picked one can't happen, e.g. a voice with nobody around.
+    /// </summary>
+    private const int PickAttempts = 3;
+
+    private readonly HashSet<Entity<HumanoidProfileComponent>> _nearbyHumanoids = new();
+    private readonly List<EntityUid> _speakers = new();
+
+    public override void Update(float frameTime)
+    {
+        base.Update(frameTime);
+
+        var now = _timing.CurTime;
+        var query = EntityQueryEnumerator<HallucinationStatusEffectComponent, StatusEffectComponent>();
+        while (query.MoveNext(out var uid, out var hallucination, out var effect))
+        {
+            if (effect.AppliedTo is not { } target || now < effect.StartEffectTime)
+                continue;
+
+            if (hallucination.NextHallucination == TimeSpan.Zero)
+            {
+                hallucination.NextHallucination = now + _random.Next(hallucination.MaxFirstDelay);
+                continue;
+            }
+
+            if (now < hallucination.NextHallucination)
+                continue;
+
+            var remaining = effect.EndEffectTime is { } end ? end - now : TimeSpan.MaxValue;
+            var tier = GetTier(hallucination, remaining);
+            var multiplier = tier?.IntervalMultiplier ?? 1f;
+            hallucination.NextHallucination = now + _random.Next(hallucination.MinInterval, hallucination.MaxInterval) * multiplier;
+
+            if (tier == null || !CanHallucinate(target))
+                continue;
+
+            TryHallucinateFromPool(target, tier.Pool);
+        }
+    }
+
+    /// <summary>
+    /// Returns the strongest tier whose <see cref="HallucinationTier.MinRemaining"/> the remaining time reaches,
+    /// or null if none does.
+    /// </summary>
+    public static HallucinationTier? GetTier(HallucinationStatusEffectComponent hallucination, TimeSpan remaining)
+    {
+        HallucinationTier? best = null;
+        foreach (var tier in hallucination.Tiers)
+        {
+            if (remaining < tier.MinRemaining)
+                continue;
+
+            if (best == null || tier.MinRemaining > best.MinRemaining)
+                best = tier;
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// Shows the player a random hallucination from the pool. Tries a few times if the picked one can't happen.
+    /// </summary>
+    public bool TryHallucinateFromPool(EntityUid target, ProtoId<HallucinationPoolPrototype> poolId)
+    {
+        if (!_proto.Resolve(poolId, out var pool) || pool.Weights.Count == 0)
+            return false;
+
+        for (var i = 0; i < PickAttempts; i++)
+        {
+            if (TryHallucinate(target, _random.Pick(pool.Weights)))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Shows the player one hallucination. Fails if the player isn't controlled by anyone
+    /// or the hallucination needs something that isn't there, e.g. somebody to speak.
+    /// </summary>
+    public bool TryHallucinate(EntityUid target, ProtoId<HallucinationPrototype> hallucinationId)
+    {
+        if (!_proto.Resolve(hallucinationId, out var hallucination)
+            || !TryComp<ActorComponent>(target, out var actor))
+            return false;
+
+        // Check everything first, so a hallucination never happens only halfway.
+        EntityUid? speaker = null;
+        var hasClientEffects = false;
+        foreach (var effect in hallucination.Effects)
+        {
+            if (!effect.ServerSide)
+                hasClientEffects = true;
+
+            if (effect is HallucinationSpeechEffect speech
+                && speaker == null
+                && !TryPickSpeaker(target, speech.Range, out speaker))
+                return false;
+        }
+
+        foreach (var effect in hallucination.Effects)
+        {
+            switch (effect)
+            {
+                case HallucinationSpeechEffect speech when speaker != null:
+                    FakeSpeech(target, speaker.Value, speech, actor.PlayerSession);
+                    break;
+                case HallucinationStatusEffect status:
+                    _statusEffects.TryAddStatusEffectDuration(target, status.EffectProto, status.Duration);
+                    break;
+            }
+        }
+
+        if (hasClientEffects)
+            RaiseNetworkEvent(new HallucinationEvent(GetNetEntity(target), hallucinationId), actor.PlayerSession);
+
+        return true;
+    }
+
+    private bool CanHallucinate(EntityUid target)
+    {
+        return HasComp<ActorComponent>(target) && !_mobState.IsIncapacitated(target);
+    }
+
+    private bool TryPickSpeaker(EntityUid target, float range, out EntityUid? speaker)
+    {
+        speaker = null;
+        _nearbyHumanoids.Clear();
+        _speakers.Clear();
+        _lookup.GetEntitiesInRange(Transform(target).Coordinates, range, _nearbyHumanoids);
+
+        foreach (var humanoid in _nearbyHumanoids)
+        {
+            if (humanoid.Owner == target
+                || _mobState.IsIncapacitated(humanoid)
+                || !_examine.InRangeUnOccluded(target, humanoid, range))
+                continue;
+
+            _speakers.Add(humanoid);
+        }
+
+        if (_speakers.Count == 0)
+            return false;
+
+        speaker = _random.Pick(_speakers);
+        return true;
+    }
+
+    /// <summary>
+    /// Puts a line in the player's chat, and a speech bubble over the speaker, as if the speaker said it.
+    /// Only the player gets it.
+    /// </summary>
+    private void FakeSpeech(EntityUid target, EntityUid speaker, HallucinationSpeechEffect speech, ICommonSession session)
+    {
+        if (!_proto.Resolve(speech.Messages, out var dataset) || dataset.Values.Count == 0)
+            return;
+
+        var fullName = Name(target);
+        var spaceIndex = fullName.IndexOf(' ');
+        var firstName = spaceIndex > 0 ? fullName[..spaceIndex] : fullName;
+
+        var message = Loc.GetString(dataset.Values[_random.Next(dataset.Values.Count)], ("name", firstName), ("target", target));
+        var verb = _chat.GetSpeechVerb(speaker, message);
+        var wrapped = Loc.GetString(verb.Bold ? "chat-manager-entity-say-bold-wrap-message" : "chat-manager-entity-say-wrap-message",
+            ("entityName", FormattedMessage.EscapeText(Identity.Name(speaker, EntityManager, target))),
+            ("verb", Loc.GetString(_random.Pick(verb.SpeechVerbStrings))),
+            ("fontType", verb.FontId),
+            ("fontSize", verb.FontSize),
+            ("message", FormattedMessage.EscapeText(message)));
+
+        _chatManager.ChatMessageToOne(ChatChannel.Local, message, wrapped, speaker, false, session.Channel);
+    }
+}

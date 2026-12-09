@@ -1,0 +1,29 @@
+hallucination-popup-prick = You feel a tiny prick!
+hallucination-popup-tap-shoulder = Someone taps you on the shoulder.
+hallucination-popup-watched = You feel like someone is watching you.
+hallucination-popup-breathing-walls = The walls are breathing.
+hallucination-popup-name-whisper = Someone whispers your name.
+hallucination-popup-bugs-skin = Something is crawling under your skin!
+hallucination-popup-bugs-inside = You feel something squirming inside you!
+
+hallucination-speech-mild-1 = Hey, {$name}!
+hallucination-speech-mild-2 = {$name}?
+hallucination-speech-mild-3 = {$name}, where's your ID?
+hallucination-speech-mild-4 = Did you hear that?
+hallucination-speech-mild-5 = What are you doing here, {$name}?
+hallucination-speech-mild-6 = Don't turn around.
+hallucination-speech-mild-7 = They're watching you, {$name}.
+hallucination-speech-mild-8 = Everyone knows already.
+hallucination-speech-mild-9 = Is that blood on your hands?
+hallucination-speech-mild-10 = {$name}, behind you!
+
+hallucination-speech-hostile-1 = You're not getting out of here, {$name}.
+hallucination-speech-hostile-2 = I know what you did.
+hallucination-speech-hostile-3 = You're next, {$name}.
+hallucination-speech-hostile-4 = Traitor!
+hallucination-speech-hostile-5 = Security, it's {$name}! Grab them!
+hallucination-speech-hostile-6 = Nobody will miss you.
+hallucination-speech-hostile-7 = Just leave already, {$name}.
+hallucination-speech-hostile-8 = You are a failure, {$name}.
+hallucination-speech-hostile-9 = Don't touch me!
+hallucination-speech-hostile-10 = It's in the vents. It's coming for you.

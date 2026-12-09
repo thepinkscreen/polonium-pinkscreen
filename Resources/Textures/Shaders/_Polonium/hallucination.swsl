@@ -1,0 +1,32 @@
+uniform sampler2D SCREEN_TEXTURE;
+// How far the image shifts, as a fraction of the screen. 0 turns the waves off.
+uniform highp float waveAmplitude;
+// How many waves fit across the screen.
+uniform highp float waveFrequency;
+// Phase of the waves, grows with time.
+uniform highp float waveTime;
+// Angle in radians the colours are turned around the colour wheel.
+uniform highp float hueAngle;
+// How much of the turned colour is mixed in, from 0 to 1.
+uniform highp float hueStrength;
+
+const highp float Tau = 6.2831853;
+
+// Turns a colour around the grey axis (1, 1, 1), which rotates its hue and keeps its brightness.
+highp vec3 rotateHue(highp vec3 color, highp float angle) {
+    const highp vec3 axis = vec3(0.57735026);
+    highp float c = cos(angle);
+    return color * c + cross(axis, color) * sin(angle) + axis * dot(axis, color) * (1.0 - c);
+}
+
+void fragment() {
+    highp vec2 coord = FRAGCOORD.xy * SCREEN_PIXEL_SIZE.xy;
+
+    highp vec2 offset = vec2(
+        sin(coord.y * waveFrequency * Tau + waveTime),
+        cos(coord.x * waveFrequency * Tau * 0.8 + waveTime * 1.3));
+
+    highp vec4 color = zTextureSpec(SCREEN_TEXTURE, coord + offset * waveAmplitude);
+    color.rgb = mix(color.rgb, clamp(rotateHue(color.rgb, hueAngle), 0.0, 1.0), hueStrength);
+    COLOR = color;
+}

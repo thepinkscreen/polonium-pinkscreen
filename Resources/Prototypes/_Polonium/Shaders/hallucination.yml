@@ -1,0 +1,4 @@
+- type: shader
+  id: PoloniumHallucination
+  kind: source
+  path: "/Textures/Shaders/_Polonium/hallucination.swsl"

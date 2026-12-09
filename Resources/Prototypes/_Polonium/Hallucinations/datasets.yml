@@ -1,0 +1,11 @@
+- type: localizedDataset
+  id: PoloniumHallucinationSpeechMild
+  values:
+    prefix: hallucination-speech-mild-
+    count: 10
+
+- type: localizedDataset
+  id: PoloniumHallucinationSpeechHostile
+  values:
+    prefix: hallucination-speech-hostile-
+    count: 10

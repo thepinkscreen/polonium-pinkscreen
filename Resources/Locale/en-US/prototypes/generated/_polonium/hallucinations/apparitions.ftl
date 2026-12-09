@@ -1,0 +1,14 @@
+ent-PoloniumHallucinationApparitionBase = { "" }
+    .desc = { "" }
+ent-PoloniumHallucinationShadow = shadow
+    .desc = { ent-PoloniumHallucinationApparitionBase.desc }
+ent-PoloniumHallucinationGhost = ghost
+    .desc = { ent-PoloniumHallucinationApparitionBase.desc }
+ent-PoloniumHallucinationRevenant = revenant
+    .desc = { ent-PoloniumHallucinationApparitionBase.desc }
+ent-PoloniumHallucinationSpider = space spider
+    .desc = { ent-PoloniumHallucinationApparitionBase.desc }
+ent-PoloniumHallucinationCarp = space carp
+    .desc = { ent-PoloniumHallucinationApparitionBase.desc }
+ent-PoloniumHallucinationXeno = xeno
+    .desc = { ent-PoloniumHallucinationApparitionBase.desc }

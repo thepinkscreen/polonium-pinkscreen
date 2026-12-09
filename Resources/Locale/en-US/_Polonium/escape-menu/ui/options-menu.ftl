@@ -5,3 +5,5 @@ ui-options-crosshair-scale = Combat crosshair size
 ui-options-crosshair-color = Combat crosshair color:
 ui-options-classic-gun-recoil = Classic camera recoil when shooting
 ui-options-classic-gun-recoil-tooltip = Shots only push the camera back, as before, without rotating the screen.
+ui-options-hallucination-reduced-motion = Calmer hallucinations
+ui-options-hallucination-reduced-motion-tooltip = Hallucinations no longer make the screen wave, and colours stay shifted but still.

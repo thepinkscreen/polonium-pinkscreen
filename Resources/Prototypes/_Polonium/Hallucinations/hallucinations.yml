@@ -1,0 +1,263 @@
+# Pools: what each tier of StatusEffectPoloniumHallucinations picks from.
+- type: hallucinationPool
+  id: PoloniumHallucinationsMild
+  weights:
+    PoloniumHallucinationVoice: 10
+    PoloniumHallucinationFootsteps: 6
+    PoloniumHallucinationAirlock: 4
+    PoloniumHallucinationBolts: 4
+    PoloniumHallucinationPrick: 3
+    PoloniumHallucinationWatched: 3
+    PoloniumHallucinationShadow: 2
+
+- type: hallucinationPool
+  id: PoloniumHallucinationsModerate
+  weights:
+    PoloniumHallucinationVoice: 8
+    PoloniumHallucinationFootsteps: 4
+    PoloniumHallucinationBolts: 3
+    PoloniumHallucinationPrick: 2
+    PoloniumHallucinationShadow: 3
+    PoloniumHallucinationGhost: 2
+    PoloniumHallucinationFistfight: 3
+    PoloniumHallucinationGlass: 3
+    PoloniumHallucinationSparks: 2
+    PoloniumHallucinationLaughter: 2
+    PoloniumHallucinationHostileVoice: 2
+    PoloniumHallucinationWaves: 2
+
+- type: hallucinationPool
+  id: PoloniumHallucinationsSevere
+  weights:
+    PoloniumHallucinationHostileVoice: 6
+    PoloniumHallucinationGunfight: 4
+    PoloniumHallucinationLaserfight: 3
+    PoloniumHallucinationStunbaton: 3
+    PoloniumHallucinationExplosion: 2
+    PoloniumHallucinationScream: 3
+    PoloniumHallucinationAlarm: 2
+    PoloniumHallucinationShadow: 3
+    PoloniumHallucinationRevenant: 2
+    PoloniumHallucinationSpider: 2
+    PoloniumHallucinationCarp: 2
+    PoloniumHallucinationXeno: 1
+    PoloniumHallucinationBugs: 2
+    PoloniumHallucinationWaves: 3
+
+# Voices
+- type: hallucination
+  id: PoloniumHallucinationVoice
+  effects:
+  - !type:HallucinationSpeechEffect
+    messages: PoloniumHallucinationSpeechMild
+
+- type: hallucination
+  id: PoloniumHallucinationHostileVoice
+  effects:
+  - !type:HallucinationSpeechEffect
+    messages: PoloniumHallucinationSpeechHostile
+
+# Sounds
+- type: hallucination
+  id: PoloniumHallucinationFootsteps
+  effects:
+  - !type:HallucinationSoundEffect
+    sound:
+      collection: FootstepFloor
+    minDistance: 3
+    maxDistance: 5
+    minCount: 3
+    maxCount: 6
+    delay: 0.45
+
+- type: hallucination
+  id: PoloniumHallucinationAirlock
+  effects:
+  - !type:HallucinationSoundEffect
+    sound:
+      path: /Audio/Machines/airlock_open.ogg
+
+- type: hallucination
+  id: PoloniumHallucinationBolts
+  effects:
+  - !type:HallucinationSoundEffect
+    sound:
+      path: /Audio/Machines/boltsdown.ogg
+    minCount: 1
+    maxCount: 3
+    delay: 0.3
+
+- type: hallucination
+  id: PoloniumHallucinationFistfight
+  effects:
+  - !type:HallucinationSoundEffect
+    sound:
+      collection: Punch
+    minCount: 2
+    maxCount: 5
+    delay: 0.5
+
+- type: hallucination
+  id: PoloniumHallucinationGlass
+  effects:
+  - !type:HallucinationSoundEffect
+    sound:
+      collection: GlassBreak
+
+- type: hallucination
+  id: PoloniumHallucinationSparks
+  effects:
+  - !type:HallucinationSoundEffect
+    sound:
+      collection: sparks
+    minCount: 2
+    maxCount: 4
+    delay: 0.6
+
+- type: hallucination
+  id: PoloniumHallucinationLaughter
+  effects:
+  - !type:HallucinationSoundEffect
+    sound:
+      collection: MaleLaugh
+    minDistance: 4
+    maxDistance: 8
+
+- type: hallucination
+  id: PoloniumHallucinationScream
+  effects:
+  - !type:HallucinationSoundEffect
+    sound:
+      collection: FemaleScreams
+    minDistance: 5
+    maxDistance: 9
+
+- type: hallucination
+  id: PoloniumHallucinationGunfight
+  effects:
+  - !type:HallucinationSoundEffect
+    sound:
+      path: /Audio/Weapons/Guns/Gunshots/c-20r.ogg
+    minDistance: 4
+    maxDistance: 8
+    minCount: 2
+    maxCount: 5
+    delay: 0.15
+
+- type: hallucination
+  id: PoloniumHallucinationLaserfight
+  effects:
+  - !type:HallucinationSoundEffect
+    sound:
+      path: /Audio/Weapons/Guns/Gunshots/laser.ogg
+    minDistance: 4
+    maxDistance: 8
+    minCount: 1
+    maxCount: 4
+    delay: 0.5
+
+- type: hallucination
+  id: PoloniumHallucinationStunbaton
+  effects:
+  - !type:HallucinationSoundEffect
+    sound:
+      path: /Audio/Weapons/egloves.ogg
+    minCount: 1
+    maxCount: 3
+    delay: 0.8
+
+- type: hallucination
+  id: PoloniumHallucinationExplosion
+  effects:
+  - !type:HallucinationSoundEffect
+    sound:
+      collection: ExplosionFar
+    positional: false
+
+- type: hallucination
+  id: PoloniumHallucinationAlarm
+  effects:
+  - !type:HallucinationSoundEffect
+    sound:
+      path: /Audio/Machines/alarm.ogg
+
+# Feelings
+- type: hallucination
+  id: PoloniumHallucinationPrick
+  effects:
+  - !type:HallucinationPopupEffect
+    messages:
+    - hallucination-popup-prick
+    - hallucination-popup-tap-shoulder
+
+- type: hallucination
+  id: PoloniumHallucinationWatched
+  effects:
+  - !type:HallucinationPopupEffect
+    messages:
+    - hallucination-popup-watched
+    - hallucination-popup-breathing-walls
+    - hallucination-popup-name-whisper
+
+- type: hallucination
+  id: PoloniumHallucinationBugs
+  effects:
+  - !type:HallucinationPopupEffect
+    type: MediumCaution
+    messages:
+    - hallucination-popup-bugs-skin
+    - hallucination-popup-bugs-inside
+
+# Things that appear
+- type: hallucination
+  id: PoloniumHallucinationShadow
+  effects:
+  - !type:HallucinationApparitionEffect
+    prototype: PoloniumHallucinationShadow
+    minDistance: 4
+    maxDistance: 7
+
+- type: hallucination
+  id: PoloniumHallucinationGhost
+  effects:
+  - !type:HallucinationApparitionEffect
+    prototype: PoloniumHallucinationGhost
+
+- type: hallucination
+  id: PoloniumHallucinationRevenant
+  effects:
+  - !type:HallucinationApparitionEffect
+    prototype: PoloniumHallucinationRevenant
+
+- type: hallucination
+  id: PoloniumHallucinationSpider
+  effects:
+  - !type:HallucinationApparitionEffect
+    prototype: PoloniumHallucinationSpider
+
+- type: hallucination
+  id: PoloniumHallucinationCarp
+  effects:
+  - !type:HallucinationApparitionEffect
+    prototype: PoloniumHallucinationCarp
+
+- type: hallucination
+  id: PoloniumHallucinationXeno
+  effects:
+  - !type:HallucinationApparitionEffect
+    prototype: PoloniumHallucinationXeno
+    minDistance: 5
+    maxDistance: 7
+  - !type:HallucinationSoundEffect
+    sound:
+      path: /Audio/Weapons/Xeno/alien_claw_flesh1.ogg
+    minDistance: 5
+    maxDistance: 7
+
+# Screen
+- type: hallucination
+  id: PoloniumHallucinationWaves
+  effects:
+  - !type:HallucinationStatusEffect
+    effectProto: StatusEffectPoloniumScreenWave
+    duration: 15

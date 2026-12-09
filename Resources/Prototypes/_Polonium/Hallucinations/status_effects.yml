@@ -1,0 +1,34 @@
+# Seeing and hearing things that aren't there. The more time is left, the worse it gets.
+# Starting numbers follow /tg/station and still need balancing for our population.
+- type: entity
+  parent: MobStatusEffectDebuff
+  id: StatusEffectPoloniumHallucinations
+  name: hallucinations
+  components:
+  - type: HallucinationStatusEffect
+    minInterval: 20
+    maxInterval: 60
+    tiers:
+    - pool: PoloniumHallucinationsMild
+    - minRemaining: 20
+      pool: PoloniumHallucinationsModerate
+      intervalMultiplier: 0.75
+    - minRemaining: 60
+      pool: PoloniumHallucinationsSevere
+      intervalMultiplier: 0.5
+
+# The whole world on screen waves like heat haze.
+- type: entity
+  parent: MobStatusEffectDebuff
+  id: StatusEffectPoloniumScreenWave
+  name: wavy vision
+  components:
+  - type: ScreenWaveStatusEffect
+
+# Colours on screen slowly turn around the colour wheel.
+- type: entity
+  parent: MobStatusEffectDebuff
+  id: StatusEffectPoloniumHueShift
+  name: shifting colours
+  components:
+  - type: HueShiftStatusEffect
