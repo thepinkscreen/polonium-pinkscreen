@@ -1,5 +1,6 @@
 # Seeing and hearing things that aren't there. The more time is left, the worse it gets.
-# Starting numbers follow /tg/station and still need balancing for our population.
+# Mindbreaker adds about 20 s per unit and peaks at about 18 s per unit while it's metabolised,
+# so moderate starts at about 5u (a joint) and severe at about 10u (a crayon or a burger).
 - type: entity
   parent: MobStatusEffectDebuff
   id: StatusEffectPoloniumHallucinations
@@ -8,14 +9,16 @@
   - type: HallucinationStatusEffect
     minInterval: 20
     maxInterval: 60
+    maxDuration: 300
     tiers:
     - pool: PoloniumHallucinationsMild
-    - minRemaining: 20
+    - minRemaining: 90
       pool: PoloniumHallucinationsModerate
       intervalMultiplier: 0.75
-    - minRemaining: 60
+    - minRemaining: 180
       pool: PoloniumHallucinationsSevere
       intervalMultiplier: 0.5
+      count: 2
 
 # The whole world on screen waves like heat haze.
 - type: entity

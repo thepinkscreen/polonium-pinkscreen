@@ -1,10 +1,13 @@
 using System.Numerics;
 using Content.Shared._Polonium.Hallucinations;
 using Content.Shared._Polonium.Hallucinations.Effects;
+using Content.Shared.Effects;
 using Content.Shared.Examine;
 using Content.Shared.Maps;
 using Content.Shared.Physics;
 using Content.Shared.Popups;
+using Content.Shared.Weapons.Melee;
+using Robust.Client.GameObjects;
 using Robust.Client.Player;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
@@ -25,9 +28,13 @@ public sealed partial class HallucinationSystem : EntitySystem
     [Dependency] private IPlayerManager _player = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private IRobustRandom _random = default!;
+    [Dependency] private EntityLookupSystem _lookup = default!;
+    [Dependency] private SharedColorFlashEffectSystem _colorFlash = default!;
     [Dependency] private ExamineSystemShared _examine = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private SharedMeleeWeaponSystem _melee = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private SpriteSystem _sprite = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private TurfSystem _turf = default!;
 
@@ -44,6 +51,9 @@ public sealed partial class HallucinationSystem : EntitySystem
 
         SubscribeNetworkEvent<HallucinationEvent>(OnHallucination);
         SubscribeLocalEvent<LocalPlayerDetachedEvent>(OnPlayerDetached);
+
+        InitializeChase();
+        InitializeDisguise();
     }
 
     public override void Update(float frameTime)
@@ -75,12 +85,27 @@ public sealed partial class HallucinationSystem : EntitySystem
         var query = EntityQueryEnumerator<HallucinationApparitionComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var apparition, out var xform))
         {
-            if (player == null
-                || now >= apparition.DespawnTime
-                || _transform.InRange(xform.Coordinates, Transform(player.Value).Coordinates, apparition.VanishDistance))
+            if (player == null || now >= apparition.DespawnTime)
             {
                 QueueDel(uid);
+                continue;
             }
+
+            if (TryComp<HallucinationChaseComponent>(uid, out var chase))
+            {
+                Chase((uid, chase), player.Value, now, frameTime);
+                continue;
+            }
+
+            if (_transform.InRange(xform.Coordinates, Transform(player.Value).Coordinates, apparition.VanishDistance))
+                QueueDel(uid);
+        }
+
+        var costumes = EntityQueryEnumerator<HallucinationCostumeComponent>();
+        while (costumes.MoveNext(out var uid, out var costume))
+        {
+            if (player == null || now >= costume.EndTime)
+                QueueDel(uid);
         }
     }
 
@@ -103,6 +128,9 @@ public sealed partial class HallucinationSystem : EntitySystem
                 case HallucinationApparitionEffect apparition:
                     SpawnApparition(target, apparition);
                     break;
+                case HallucinationDisguiseEffect disguise:
+                    Disguise(target, disguise);
+                    break;
             }
         }
     }
@@ -113,6 +141,12 @@ public sealed partial class HallucinationSystem : EntitySystem
 
         var query = EntityQueryEnumerator<HallucinationApparitionComponent>();
         while (query.MoveNext(out var uid, out _))
+        {
+            QueueDel(uid);
+        }
+
+        var costumes = EntityQueryEnumerator<HallucinationCostumeComponent>();
+        while (costumes.MoveNext(out var uid, out _))
         {
             QueueDel(uid);
         }

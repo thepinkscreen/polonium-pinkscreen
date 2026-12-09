@@ -10,8 +10,8 @@ using Robust.Shared.Prototypes;
 namespace Content.IntegrationTests.Tests._Polonium.Hallucinations;
 
 /// <summary>
-/// Hallucinations get worse the longer the effect has left, need a player to see them,
-/// and a voice needs somebody nearby to speak.
+/// Hallucinations get worse the longer the effect has left, never last longer than their limit, need a player to see them,
+/// and a voice or a disguise needs somebody nearby.
 /// </summary>
 [TestFixture]
 public sealed class HallucinationTest : GameTest
@@ -22,6 +22,8 @@ public sealed class HallucinationTest : GameTest
     private static readonly EntProtoId ScreenWave = "StatusEffectPoloniumScreenWave";
     private static readonly ProtoId<HallucinationPrototype> Voice = "PoloniumHallucinationVoice";
     private static readonly ProtoId<HallucinationPrototype> Waves = "PoloniumHallucinationWaves";
+    private static readonly ProtoId<HallucinationPrototype> Disguise = "PoloniumHallucinationDisguise";
+    private static readonly ProtoId<HallucinationPrototype>[] NeedSomebody = [Voice, Disguise];
     private static readonly ProtoId<HallucinationPoolPrototype> Mild = "PoloniumHallucinationsMild";
     private static readonly ProtoId<HallucinationPoolPrototype> Moderate = "PoloniumHallucinationsModerate";
     private static readonly ProtoId<HallucinationPoolPrototype> Severe = "PoloniumHallucinationsSevere";
@@ -41,9 +43,28 @@ public sealed class HallucinationTest : GameTest
             Assert.Multiple(() =>
             {
                 Assert.That(HallucinationSystem.GetTier(hallucination, TimeSpan.FromSeconds(5))?.Pool, Is.EqualTo(Mild));
-                Assert.That(HallucinationSystem.GetTier(hallucination, TimeSpan.FromSeconds(30))?.Pool, Is.EqualTo(Moderate));
-                Assert.That(HallucinationSystem.GetTier(hallucination, TimeSpan.FromSeconds(100))?.Pool, Is.EqualTo(Severe));
+                Assert.That(HallucinationSystem.GetTier(hallucination, TimeSpan.FromSeconds(100))?.Pool, Is.EqualTo(Moderate));
+                Assert.That(HallucinationSystem.GetTier(hallucination, TimeSpan.FromSeconds(200))?.Pool, Is.EqualTo(Severe));
             });
+        });
+    }
+
+    [Test]
+    public async Task NeverLongerThanMaxDuration()
+    {
+        var map = await Pair.CreateTestMap();
+
+        await Server.WaitAssertion(() =>
+        {
+            var statusEffects = SEntMan.System<StatusEffectsSystem>();
+            var mob = SEntMan.SpawnAtPosition("MobHuman", map.GridCoords);
+            Assert.That(statusEffects.TryAddStatusEffectDuration(mob, Hallucinations, out var effect, TimeSpan.FromSeconds(10)));
+            Assert.That(statusEffects.TryAddStatusEffectDuration(mob, Hallucinations, TimeSpan.FromHours(1)));
+
+            var maxDuration = SEntMan.GetComponent<HallucinationStatusEffectComponent>(effect!.Value).MaxDuration;
+            Assert.That(maxDuration, Is.Not.Null);
+            Assert.That(statusEffects.TryGetTime(mob, Hallucinations, out var time));
+            Assert.That(time.EndEffectTime - Server.Timing.CurTime, Is.LessThanOrEqualTo(maxDuration));
         });
     }
 
@@ -71,7 +92,8 @@ public sealed class HallucinationTest : GameTest
     }
 
     [Test]
-    public async Task VoiceNeedsSomebodyNearby()
+    [TestCaseSource(nameof(NeedSomebody))]
+    public async Task NeedsSomebodyNearby(ProtoId<HallucinationPrototype> hallucination)
     {
         var map = await Pair.CreateTestMap();
         EntityUid player = default;
@@ -81,14 +103,14 @@ public sealed class HallucinationTest : GameTest
             player = SEntMan.SpawnAtPosition("MobHuman", map.GridCoords);
             Server.ResolveDependency<ISharedPlayerManager>().SetAttachedEntity(ServerSession!, player);
 
-            Assert.That(SEntMan.System<HallucinationSystem>().TryHallucinate(player, Voice), Is.False, "Nobody is around to speak.");
+            Assert.That(SEntMan.System<HallucinationSystem>().TryHallucinate(player, hallucination), Is.False, "Nobody is around.");
 
             SEntMan.SpawnAtPosition("MobHuman", map.GridCoords);
         });
 
         await Server.WaitAssertion(() =>
         {
-            Assert.That(SEntMan.System<HallucinationSystem>().TryHallucinate(player, Voice), Is.True);
+            Assert.That(SEntMan.System<HallucinationSystem>().TryHallucinate(player, hallucination), Is.True);
         });
     }
 }

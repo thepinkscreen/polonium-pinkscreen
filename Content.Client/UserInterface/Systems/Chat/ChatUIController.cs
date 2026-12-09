@@ -43,6 +43,7 @@ using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using Content.Client._Polonium.Chat.Emoji;
+using Content.Client._Polonium.Perception; // Polonium
 using Content.Client.Administration.Managers;
 using Content.Client.Chat;
 using Content.Client.Chat.Managers;
@@ -882,6 +883,8 @@ public sealed partial class ChatUIController : UIController
 
     public void ProcessChatMessage(ChatMessage msg, bool speechBubble = true)
     {
+        _ent.EventBus.RaiseEvent(EventSource.Local, new ChatMessageReceivedEvent(msg)); // Polonium: e.g. hallucinations rename the sender
+
         // color the name unless it's something like "the old man"
         if ((msg.Channel == ChatChannel.Local || msg.Channel == ChatChannel.Whisper) && _chatNameColorsEnabled)
         {

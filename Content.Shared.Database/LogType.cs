@@ -537,6 +537,11 @@ public enum LogType
     /// Personal bank accounts: salaries, transfers, cash, PINs.
     /// </summary>
     Economy = 4800,
+
+    /// <summary>
+    /// Hallucinations that could make a player hurt somebody by mistake, e.g. people looking like monsters.
+    /// </summary>
+    Hallucination = 4801,
     // Polonium end
 
     /// <summary>

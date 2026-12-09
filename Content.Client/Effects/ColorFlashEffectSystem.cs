@@ -105,6 +105,15 @@ public sealed partial class ColorFlashEffectSystem : SharedColorFlashEffectSyste
         {
             var ent = GetEntity(nent);
 
+            // Polonium: redirect before reading the sprite, so the flash fades back to the colour of the entity that flashes
+            if (!Deleted(ent))
+            {
+                var targetEv = new GetFlashEffectTargetEvent(ent);
+                RaiseLocalEvent(ent, ref targetEv);
+                ent = targetEv.Target;
+            }
+            // Polonium end
+
             if (Deleted(ent) || !TryComp(ent, out SpriteComponent? sprite))
             {
                 continue;
@@ -124,10 +133,6 @@ public sealed partial class ColorFlashEffectSystem : SharedColorFlashEffectSyste
             {
                 continue;
             }
-
-            var targetEv = new GetFlashEffectTargetEvent(ent);
-            RaiseLocalEvent(ent, ref targetEv);
-            ent = targetEv.Target;
 
             EnsureComp<ColorFlashEffectComponent>(ent, out comp);
             comp.NetSyncEnabled = false;

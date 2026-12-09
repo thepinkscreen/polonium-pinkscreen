@@ -1,6 +1,7 @@
 using System.Linq;
 using Content.Client.Administration.Managers;
 using Content.Client.Administration.Systems;
+using Content.Client._Polonium.Perception; // Polonium
 using Content.Client.UserInterface;
 using Content.Shared.Administration;
 using Content.Shared.IdentityManagement;
@@ -113,6 +114,15 @@ namespace Content.Client.ContextMenu.UI
             }
             else
             {
+                // Polonium: show whatever the player sees in place of the entity, e.g. while hallucinating
+                if (_playerManager.LocalEntity is { } viewer)
+                {
+                    var seen = new GetSeenEntityEvent(viewer, entity.Value);
+                    _entityManager.EventBus.RaiseEvent(EventSource.Local, ref seen);
+                    entity = seen.Target;
+                }
+                // Polonium end
+
                 Icon.SetEntity(entity);
                 Text = GetEntityDescription(entity.Value);
             }

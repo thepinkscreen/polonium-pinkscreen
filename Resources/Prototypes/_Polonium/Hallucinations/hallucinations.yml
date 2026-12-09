@@ -1,4 +1,5 @@
 # Pools: what each tier of StatusEffectPoloniumHallucinations picks from.
+# Most of what a hallucinating player gets is something to see.
 - type: hallucinationPool
   id: PoloniumHallucinationsMild
   weights:
@@ -8,7 +9,10 @@
     PoloniumHallucinationBolts: 4
     PoloniumHallucinationPrick: 3
     PoloniumHallucinationWatched: 3
-    PoloniumHallucinationShadow: 2
+    PoloniumHallucinationShadow: 12
+    PoloniumHallucinationGhost: 10
+    PoloniumHallucinationColours: 8
+    PoloniumHallucinationWaves: 6
 
 - type: hallucinationPool
   id: PoloniumHallucinationsModerate
@@ -17,14 +21,18 @@
     PoloniumHallucinationFootsteps: 4
     PoloniumHallucinationBolts: 3
     PoloniumHallucinationPrick: 2
-    PoloniumHallucinationShadow: 3
-    PoloniumHallucinationGhost: 2
     PoloniumHallucinationFistfight: 3
     PoloniumHallucinationGlass: 3
     PoloniumHallucinationSparks: 2
     PoloniumHallucinationLaughter: 2
     PoloniumHallucinationHostileVoice: 2
-    PoloniumHallucinationWaves: 2
+    PoloniumHallucinationShadow: 8
+    PoloniumHallucinationGhost: 8
+    PoloniumHallucinationWaves: 6
+    PoloniumHallucinationColours: 6
+    PoloniumHallucinationCarp: 5
+    PoloniumHallucinationSpider: 5
+    PoloniumHallucinationDisguise: 5
 
 - type: hallucinationPool
   id: PoloniumHallucinationsSevere
@@ -36,13 +44,15 @@
     PoloniumHallucinationExplosion: 2
     PoloniumHallucinationScream: 3
     PoloniumHallucinationAlarm: 2
-    PoloniumHallucinationShadow: 3
-    PoloniumHallucinationRevenant: 2
-    PoloniumHallucinationSpider: 2
-    PoloniumHallucinationCarp: 2
-    PoloniumHallucinationXeno: 1
     PoloniumHallucinationBugs: 2
-    PoloniumHallucinationWaves: 3
+    PoloniumHallucinationShadow: 5
+    PoloniumHallucinationRevenant: 5
+    PoloniumHallucinationSpider: 7
+    PoloniumHallucinationCarp: 7
+    PoloniumHallucinationXeno: 5
+    PoloniumHallucinationWaves: 5
+    PoloniumHallucinationColours: 5
+    PoloniumHallucinationDisguiseCrowd: 6
 
 # Voices
 - type: hallucination
@@ -254,6 +264,27 @@
     minDistance: 5
     maxDistance: 7
 
+# People look like something else
+- type: hallucination
+  id: PoloniumHallucinationDisguise
+  effects:
+  - !type:HallucinationDisguiseEffect
+    costumes:
+    - PoloniumHallucinationCostumeSpider
+    - PoloniumHallucinationCostumeCarp
+    - PoloniumHallucinationCostumeXeno
+
+- type: hallucination
+  id: PoloniumHallucinationDisguiseCrowd
+  effects:
+  - !type:HallucinationDisguiseEffect
+    costumes:
+    - PoloniumHallucinationCostumeSpider
+    - PoloniumHallucinationCostumeCarp
+    - PoloniumHallucinationCostumeXeno
+    maxTargets: 5
+    duration: 20
+
 # Screen
 - type: hallucination
   id: PoloniumHallucinationWaves
@@ -261,3 +292,10 @@
   - !type:HallucinationStatusEffect
     effectProto: StatusEffectPoloniumScreenWave
     duration: 15
+
+- type: hallucination
+  id: PoloniumHallucinationColours
+  effects:
+  - !type:HallucinationStatusEffect
+    effectProto: StatusEffectPoloniumHueShift
+    duration: 20

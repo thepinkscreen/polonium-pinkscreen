@@ -4,6 +4,7 @@ using System.Threading;
 using Content.Client.Verbs;
 using Content.Shared.Examine;
 using Content.Shared.IdentityManagement;
+using Content.Client._Polonium.Perception; // Polonium
 using Content.Shared.Input;
 using Content.Shared.Interaction.Events;
 using Content.Shared.Item;
@@ -411,6 +412,12 @@ namespace Content.Client.Examine
             var playerEnt = userOverride ?? _playerManager.LocalEntity;
             if (playerEnt == null)
                 return;
+
+            // Polonium: examine whatever the player sees in place of the entity, e.g. while hallucinating
+            var seen = new GetSeenEntityEvent(playerEnt.Value, entity);
+            RaiseLocalEvent(ref seen);
+            entity = seen.Target;
+            // Polonium end
 
             FormattedMessage message;
 

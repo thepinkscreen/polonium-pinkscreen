@@ -16,7 +16,8 @@ public sealed partial class HallucinationApparitionComponent : Component
     public TimeSpan Lifetime = TimeSpan.FromSeconds(8);
 
     /// <summary>
-    /// It vanishes when the player gets this close, in tiles.
+    /// It vanishes when the player gets this close, in tiles. Not used with <see cref="HallucinationChaseComponent"/>,
+    /// which vanishes when the player hits it.
     /// </summary>
     [DataField]
     public float VanishDistance = 2f;

@@ -1,8 +1,10 @@
+using Content.Server.Administration.Logs;
 using Content.Server.Chat.Managers;
 using Content.Server.Chat.Systems;
 using Content.Shared._Polonium.Hallucinations;
 using Content.Shared._Polonium.Hallucinations.Effects;
 using Content.Shared.Chat;
+using Content.Shared.Database;
 using Content.Shared.Examine;
 using Content.Shared.Humanoid;
 using Content.Shared.IdentityManagement;
@@ -24,6 +26,7 @@ namespace Content.Server._Polonium.Hallucinations;
 /// </summary>
 public sealed partial class HallucinationSystem : EntitySystem
 {
+    [Dependency] private IAdminLogManager _adminLog = default!;
     [Dependency] private IChatManager _chatManager = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPrototypeManager _proto = default!;
@@ -41,6 +44,27 @@ public sealed partial class HallucinationSystem : EntitySystem
 
     private readonly HashSet<Entity<HumanoidProfileComponent>> _nearbyHumanoids = new();
     private readonly List<EntityUid> _speakers = new();
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<HallucinationStatusEffectComponent, StatusEffectEndTimeUpdatedEvent>(OnEndTimeUpdated);
+    }
+
+    /// <summary>
+    /// Cuts the effect down to <see cref="HallucinationStatusEffectComponent.MaxDuration"/> whenever time is added.
+    /// </summary>
+    private void OnEndTimeUpdated(Entity<HallucinationStatusEffectComponent> ent, ref StatusEffectEndTimeUpdatedEvent args)
+    {
+        if (ent.Comp.MaxDuration is not { } maxDuration
+            || args.EndTime is not { } endTime
+            || endTime - _timing.CurTime <= maxDuration
+            || Prototype(ent) is not { } proto)
+            return;
+
+        _statusEffects.TrySetStatusEffectDuration(args.Target, proto.ID, maxDuration);
+    }
 
     public override void Update(float frameTime)
     {
@@ -70,7 +94,10 @@ public sealed partial class HallucinationSystem : EntitySystem
             if (tier == null || !CanHallucinate(target))
                 continue;
 
-            TryHallucinateFromPool(target, tier.Pool);
+            for (var i = 0; i < tier.Count; i++)
+            {
+                TryHallucinateFromPool(target, tier.Pool);
+            }
         }
     }
 
@@ -132,6 +159,10 @@ public sealed partial class HallucinationSystem : EntitySystem
                 && speaker == null
                 && !TryPickSpeaker(target, speech.Range, out speaker))
                 return false;
+
+            // A disguise needs somebody to put it on.
+            if (effect is HallucinationDisguiseEffect disguise && !TryPickSpeaker(target, disguise.Range, out _))
+                return false;
         }
 
         foreach (var effect in hallucination.Effects)
@@ -143,6 +174,11 @@ public sealed partial class HallucinationSystem : EntitySystem
                     break;
                 case HallucinationStatusEffect status:
                     _statusEffects.TryAddStatusEffectDuration(target, status.EffectProto, status.Duration);
+                    break;
+                // The player may attack somebody they see as a monster, admins need to know when that could happen.
+                case HallucinationDisguiseEffect disguise:
+                    _adminLog.Add(LogType.Hallucination, LogImpact.Medium,
+                        $"{ToPrettyString(target):player} hallucinates up to {disguise.MaxTargets} people nearby as monsters for {disguise.Duration.TotalSeconds} seconds");
                     break;
             }
         }

@@ -37,6 +37,12 @@ public sealed partial class HallucinationStatusEffectComponent : Component
     public TimeSpan MaxFirstDelay = TimeSpan.FromSeconds(10);
 
     /// <summary>
+    /// The effect never has more time left than this, however much is added. Null for no limit.
+    /// </summary>
+    [DataField]
+    public TimeSpan? MaxDuration;
+
+    /// <summary>
     /// When the next hallucination happens. Zero until the effect is first processed.
     /// </summary>
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
@@ -66,4 +72,10 @@ public sealed partial class HallucinationTier
     /// </summary>
     [DataField]
     public float IntervalMultiplier = 1f;
+
+    /// <summary>
+    /// How many hallucinations from <see cref="Pool"/> happen at once each time.
+    /// </summary>
+    [DataField]
+    public int Count = 1;
 }
