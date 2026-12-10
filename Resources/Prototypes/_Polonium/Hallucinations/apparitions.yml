@@ -1,4 +1,5 @@
 # Things only a hallucinating player sees. They exist only on that player's client.
+# Names and descriptions match the real creatures, because the player can examine them.
 # Creatures with HallucinationChase run at the player and attack until the player hits them back.
 - type: entity
   abstract: true
@@ -37,6 +38,7 @@
   parent: PoloniumHallucinationApparitionBase
   id: PoloniumHallucinationRevenant
   name: revenant
+  description: A spooky ghostie.
   components:
   - type: Sprite
     sprite: Mobs/Ghosts/revenant.rsi
@@ -46,6 +48,7 @@
   parent: PoloniumHallucinationApparitionBase
   id: PoloniumHallucinationSpider
   name: space spider
+  description: It's so glowing, it looks dangerous.
   components:
   - type: Sprite
     sprite: Mobs/Animals/spacespider.rsi
@@ -59,6 +62,7 @@
   parent: PoloniumHallucinationApparitionBase
   id: PoloniumHallucinationCarp
   name: space carp
+  description: It's a space carp.
   components:
   - type: Sprite
     sprite: Mobs/Aliens/Carps/space.rsi
@@ -71,12 +75,15 @@
 - type: entity
   parent: PoloniumHallucinationApparitionBase
   id: PoloniumHallucinationXeno
-  name: xeno
+  name: runner
+  description: They mostly come at night. Mostly.
   components:
   - type: Sprite
     sprite: Mobs/Aliens/Xenos/runner.rsi
-    state: running
-    offset: 0,0.6
+    layers:
+    # On the layer, not the sprite: the attack lunge animates the sprite's offset back to zero.
+    - state: running
+      offset: 0,0.6
   - type: HallucinationChase
     speed: 5
     hitSound:
@@ -93,6 +100,10 @@
     drawdepth: Mobs
     noRot: true
   - type: HallucinationCostume
+  # The disguised person is already listed under the costume's name, a second entry would give the costume away.
+  - type: Tag
+    tags:
+    - HideContextMenu
 
 - type: entity
   parent: PoloniumHallucinationCostumeBase

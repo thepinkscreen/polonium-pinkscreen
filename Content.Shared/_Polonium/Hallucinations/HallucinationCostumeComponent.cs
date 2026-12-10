@@ -7,6 +7,7 @@ namespace Content.Shared._Polonium.Hallucinations;
 /// sits on the disguised person and hides their real sprite until it goes away.
 /// </summary>
 [RegisterComponent, AutoGenerateComponentPause]
+[Access(typeof(SharedHallucinationSystem))]
 public sealed partial class HallucinationCostumeComponent : Component
 {
     /// <summary>

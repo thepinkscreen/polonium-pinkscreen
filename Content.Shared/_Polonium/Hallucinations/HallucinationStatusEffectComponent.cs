@@ -9,6 +9,7 @@ namespace Content.Shared._Polonium.Hallucinations;
 /// Use only on a status effect entity.
 /// </summary>
 [RegisterComponent, AutoGenerateComponentPause]
+[Access(typeof(SharedHallucinationSystem))]
 public sealed partial class HallucinationStatusEffectComponent : Component
 {
     /// <summary>
@@ -43,10 +44,10 @@ public sealed partial class HallucinationStatusEffectComponent : Component
     public TimeSpan? MaxDuration;
 
     /// <summary>
-    /// When the next hallucination happens. Zero until the effect is first processed.
+    /// When the next hallucination happens. Null until the effect is first processed.
     /// </summary>
     [DataField(customTypeSerializer: typeof(TimeOffsetSerializer)), AutoPausedField]
-    public TimeSpan NextHallucination;
+    public TimeSpan? NextHallucination;
 }
 
 /// <summary>

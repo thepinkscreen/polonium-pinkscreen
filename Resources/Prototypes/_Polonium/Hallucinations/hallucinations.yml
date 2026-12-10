@@ -258,11 +258,8 @@
     prototype: PoloniumHallucinationXeno
     minDistance: 5
     maxDistance: 7
-  - !type:HallucinationSoundEffect
     sound:
       path: /Audio/Weapons/Xeno/alien_claw_flesh1.ogg
-    minDistance: 5
-    maxDistance: 7
 
 # People look like something else
 - type: hallucination

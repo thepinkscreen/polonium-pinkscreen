@@ -2,12 +2,13 @@ using System.Numerics;
 using Content.Shared._Polonium.Hallucinations;
 using Content.Shared._Polonium.Hallucinations.Effects;
 using Content.Shared.Effects;
-using Content.Shared.Examine;
 using Content.Shared.Maps;
 using Content.Shared.Physics;
 using Content.Shared.Popups;
+using Content.Shared.Stealth;
 using Content.Shared.Weapons.Melee;
 using Robust.Client.GameObjects;
+using Robust.Client.Graphics;
 using Robust.Client.Player;
 using Robust.Shared.Audio;
 using Robust.Shared.Audio.Systems;
@@ -22,7 +23,7 @@ namespace Content.Client._Polonium.Hallucinations;
 /// <summary>
 /// Shows the local player the hallucinations the server sends: sounds, popups and things only they can see.
 /// </summary>
-public sealed partial class HallucinationSystem : EntitySystem
+public sealed partial class HallucinationSystem : SharedHallucinationSystem
 {
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IPlayerManager _player = default!;
@@ -30,10 +31,11 @@ public sealed partial class HallucinationSystem : EntitySystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
     [Dependency] private SharedColorFlashEffectSystem _colorFlash = default!;
-    [Dependency] private ExamineSystemShared _examine = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
+    [Dependency] private IEyeManager _eye = default!;
     [Dependency] private SharedMeleeWeaponSystem _melee = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
+    [Dependency] private SharedStealthSystem _stealth = default!;
     [Dependency] private SpriteSystem _sprite = default!;
     [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private TurfSystem _turf = default!;
@@ -66,6 +68,10 @@ public sealed partial class HallucinationSystem : EntitySystem
         var now = _timing.CurTime;
         var player = _player.LocalEntity;
 
+        // The dead see nothing more. In crit they still roughly see what goes on around them, hallucinations included.
+        if (player != null && MobState.IsDead(player.Value))
+            player = null;
+
         for (var i = _queuedSounds.Count - 1; i >= 0; i--)
         {
             var (time, sound, coordinates) = _queuedSounds[i];
@@ -85,7 +91,8 @@ public sealed partial class HallucinationSystem : EntitySystem
         var query = EntityQueryEnumerator<HallucinationApparitionComponent, TransformComponent>();
         while (query.MoveNext(out var uid, out var apparition, out var xform))
         {
-            if (player == null || now >= apparition.DespawnTime)
+            // Left behind on another map, e.g. when the player's shuttle jumped away.
+            if (player == null || now >= apparition.DespawnTime || xform.MapID != Transform(player.Value).MapID)
             {
                 QueueDel(uid);
                 continue;
@@ -104,7 +111,7 @@ public sealed partial class HallucinationSystem : EntitySystem
         var costumes = EntityQueryEnumerator<HallucinationCostumeComponent>();
         while (costumes.MoveNext(out var uid, out var costume))
         {
-            if (player == null || now >= costume.EndTime)
+            if (player == null || now >= costume.EndTime || !UpdateCostume((uid, costume)))
                 QueueDel(uid);
         }
     }
@@ -174,6 +181,9 @@ public sealed partial class HallucinationSystem : EntitySystem
         var uid = SpawnAtPosition(effect.Prototype, coordinates);
         if (TryComp<HallucinationApparitionComponent>(uid, out var apparition))
             apparition.DespawnTime = _timing.CurTime + apparition.Lifetime;
+
+        if (effect.Sound != null)
+            _audio.PlayStatic(effect.Sound, target, coordinates);
     }
 
     /// <summary>
@@ -193,7 +203,7 @@ public sealed partial class HallucinationSystem : EntitySystem
                 continue;
 
             coordinates = _turf.GetTileCenter(tile.Value);
-            if (!_examine.InRangeUnOccluded(originMap, _transform.ToMapCoordinates(coordinates), maxDistance + 1f, null))
+            if (!Examine.InRangeUnOccluded(originMap, _transform.ToMapCoordinates(coordinates), maxDistance + 1f, null))
                 continue;
 
             return true;

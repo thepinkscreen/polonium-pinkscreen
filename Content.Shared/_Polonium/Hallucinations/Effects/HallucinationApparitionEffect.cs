@@ -1,3 +1,4 @@
+using Robust.Shared.Audio;
 using Robust.Shared.Prototypes;
 
 namespace Content.Shared._Polonium.Hallucinations.Effects;
@@ -25,4 +26,10 @@ public sealed partial class HallucinationApparitionEffect : HallucinationEffect
     /// </summary>
     [DataField]
     public float MaxDistance = 6f;
+
+    /// <summary>
+    /// Played where it appears, heard only by the player. Nothing plays if it can't appear.
+    /// </summary>
+    [DataField]
+    public SoundSpecifier? Sound;
 }

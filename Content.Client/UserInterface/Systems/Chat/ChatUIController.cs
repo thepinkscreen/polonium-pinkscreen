@@ -883,10 +883,13 @@ public sealed partial class ChatUIController : UIController
 
     public void ProcessChatMessage(ChatMessage msg, bool speechBubble = true)
     {
-        _ent.EventBus.RaiseEvent(EventSource.Local, new ChatMessageReceivedEvent(msg)); // Polonium: e.g. hallucinations rename the sender
+        // Polonium: e.g. hallucinations rename the sender
+        var receivedEv = new ChatMessageReceivedEvent(msg);
+        _ent.EventBus.RaiseEvent(EventSource.Local, ref receivedEv);
+        // Polonium end
 
         // color the name unless it's something like "the old man"
-        if ((msg.Channel == ChatChannel.Local || msg.Channel == ChatChannel.Whisper) && _chatNameColorsEnabled)
+        if ((msg.Channel == ChatChannel.Local || msg.Channel == ChatChannel.Whisper) && _chatNameColorsEnabled && !receivedEv.NameReplaced) // Polonium: a replaced name is not the sender's
         {
             var grammar = _ent.GetComponentOrNull<GrammarComponent>(_ent.GetEntity(msg.SenderEntity));
             if (grammar != null && grammar.ProperNoun == true)

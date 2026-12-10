@@ -1,12 +1,16 @@
 using System.Numerics;
 using Content.Client._Polonium.Perception;
 using Content.Client.Effects;
+using Content.Client.Stealth;
 using Content.Shared._Polonium.Hallucinations;
 using Content.Shared._Polonium.Hallucinations.Effects;
 using Content.Shared.Chat;
 using Content.Shared.Effects;
 using Content.Shared.Humanoid;
+using Content.Shared.Polymorph.Components;
+using Content.Shared.Stealth.Components;
 using Robust.Client.GameObjects;
+using Robust.Client.Graphics;
 using Robust.Shared.Map;
 using Robust.Shared.Random;
 using Robust.Shared.Utility;
@@ -22,6 +26,7 @@ public sealed partial class HallucinationSystem
 
     private const string NameTagStart = "[Name]";
     private const string NameTagEnd = "[/Name]";
+    private const string EmoteWrapMessage = "chat-manager-entity-me-wrap-message";
 
     private readonly HashSet<Entity<HumanoidProfileComponent>> _nearbyHumanoids = new();
     private readonly List<EntityUid> _disguiseCandidates = new();
@@ -30,6 +35,8 @@ public sealed partial class HallucinationSystem
     {
         SubscribeLocalEvent<HallucinationCostumeComponent, ComponentShutdown>(OnCostumeShutdown);
         SubscribeLocalEvent<HallucinationDisguisedComponent, GetFlashEffectTargetEvent>(OnGetFlashEffectTarget);
+        SubscribeLocalEvent<HallucinationDisguisedComponent, BeforePostShaderRenderEvent>(OnDisguisedShaderRender,
+            after: [typeof(StealthSystem)]);
         SubscribeLocalEvent<GetSeenEntityEvent>(OnGetSeenEntity);
         SubscribeLocalEvent<ChatMessageReceivedEvent>(OnChatMessageReceived);
     }
@@ -49,11 +56,11 @@ public sealed partial class HallucinationSystem
         foreach (var humanoid in _nearbyHumanoids)
         {
             // A running hit flash would fade the sprite back to its visible colour under the costume.
-            if (humanoid.Owner == player
+            if (!CanUsePerson(player, humanoid, effect.Range)
                 || HasComp<HallucinationDisguisedComponent>(humanoid)
                 || HasComp<ColorFlashEffectComponent>(humanoid)
-                || !HasComp<SpriteComponent>(humanoid)
-                || !_examine.InRangeUnOccluded(player, humanoid, effect.Range))
+                || !TryComp<SpriteComponent>(humanoid, out var sprite)
+                || !sprite.Visible)
                 continue;
 
             _disguiseCandidates.Add(humanoid);
@@ -84,10 +91,49 @@ public sealed partial class HallucinationSystem
 
         RemCompDeferred<HallucinationDisguisedComponent>(disguised);
 
-        // Only undo our own change: if something else recoloured the sprite meanwhile, leave it be.
-        if (TryComp<SpriteComponent>(disguised, out var sprite)
-            && sprite.Color == ent.Comp.OriginalColor.WithAlpha(0f))
-            _sprite.SetColor((disguised, sprite), ent.Comp.OriginalColor);
+        // Only undo our own change, the alpha: something else, e.g. stealth, may have recoloured the sprite meanwhile.
+        if (TryComp<SpriteComponent>(disguised, out var sprite) && sprite.Color.A == 0f)
+            _sprite.SetColor((disguised, sprite), sprite.Color.WithAlpha(ent.Comp.OriginalColor.A));
+    }
+
+    /// <summary>
+    /// Keeps a costume in step with the person under it. Returns false if the costume must go away.
+    /// </summary>
+    private bool UpdateCostume(Entity<HallucinationCostumeComponent> ent)
+    {
+        var disguised = ent.Comp.Disguised;
+
+        // Turned into an object with a chameleon projector: the player sees that object, not a monster.
+        // Fell down: a monster standing over a body nobody can see would hide a patient.
+        if (TerminatingOrDeleted(disguised)
+            || HasComp<ChameleonDisguisedComponent>(disguised)
+            || MobState.IsIncapacitated(disguised))
+            return false;
+
+        // Stealth resets the colour when it turns off, which would show the real person under the costume.
+        if (TryComp<SpriteComponent>(disguised, out var sprite) && sprite.Color.A != 0f)
+            _sprite.SetColor((disguised, sprite), sprite.Color.WithAlpha(0f));
+
+        // A person who cloaks takes the costume with them, or it would show where they hide.
+        if (TryComp<StealthComponent>(disguised, out var stealth) && stealth.Enabled)
+        {
+            var costumeStealth = EnsureComp<StealthComponent>(ent);
+            _stealth.SetVisibility(ent, _stealth.GetVisibility(disguised, stealth), costumeStealth);
+        }
+        else
+        {
+            RemComp<StealthComponent>(ent);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Stealth makes the sprite visible again every time it draws it, so the person stays hidden under their costume.
+    /// </summary>
+    private void OnDisguisedShaderRender(Entity<HallucinationDisguisedComponent> ent, ref BeforePostShaderRenderEvent args)
+    {
+        _sprite.SetColor((ent, args.Sprite), args.Sprite.Color.WithAlpha(0f));
     }
 
     /// <summary>
@@ -110,13 +156,24 @@ public sealed partial class HallucinationSystem
     /// <summary>
     /// What a disguised person says shows under their costume's name.
     /// </summary>
-    private void OnChatMessageReceived(ChatMessageReceivedEvent ev)
+    private void OnChatMessageReceived(ref ChatMessageReceivedEvent ev)
     {
         var message = ev.Message;
         if ((message.Channel & DisguisedChannels) == 0
             || !TryGetEntity(message.SenderEntity, out var sender)
             || !TryComp<HallucinationDisguisedComponent>(sender, out var disguised))
             return;
+
+        // Emotes have no name tag, so the whole line is built again as if the costume did the emote.
+        if (message.Channel == ChatChannel.Emotes)
+        {
+            message.WrappedMessage = Loc.GetString(EmoteWrapMessage,
+                ("entityName", FormattedMessage.EscapeText(Name(disguised.Costume))),
+                ("entity", disguised.Costume),
+                ("message", FormattedMessage.RemoveMarkupPermissive(message.Message)));
+            ev.NameReplaced = true;
+            return;
+        }
 
         var wrapped = message.WrappedMessage;
         var start = wrapped.IndexOf(NameTagStart, StringComparison.Ordinal);
@@ -126,5 +183,6 @@ public sealed partial class HallucinationSystem
 
         start += NameTagStart.Length;
         message.WrappedMessage = wrapped[..start] + FormattedMessage.EscapeText(Name(disguised.Costume)) + wrapped[end..];
+        ev.NameReplaced = true;
     }
 }

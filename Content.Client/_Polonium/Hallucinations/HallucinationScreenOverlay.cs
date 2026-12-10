@@ -1,4 +1,5 @@
 using Robust.Client.Graphics;
+using Robust.Client.Player;
 using Robust.Shared.Enums;
 using Robust.Shared.Prototypes;
 
@@ -15,6 +16,8 @@ public sealed partial class HallucinationScreenOverlay : Overlay
     public override OverlaySpace Space => OverlaySpace.WorldSpace;
     public override bool RequestScreenTexture => true;
 
+    private readonly IEntityManager _entities;
+    private readonly IPlayerManager _player;
     private readonly ShaderInstance _shader;
 
     public float WaveAmplitude;
@@ -23,13 +26,19 @@ public sealed partial class HallucinationScreenOverlay : Overlay
     public float HueAngle;
     public float HueStrength;
 
-    public HallucinationScreenOverlay(IPrototypeManager prototypes)
+    public HallucinationScreenOverlay(IPrototypeManager prototypes, IEntityManager entities, IPlayerManager player)
     {
+        _entities = entities;
+        _player = player;
         _shader = prototypes.Index(Shader).InstanceUnique();
     }
 
     protected override bool BeforeDraw(in OverlayDrawArgs args)
     {
+        // Only the player's own view, not e.g. a camera console's.
+        if (!_entities.TryGetComponent(_player.LocalEntity, out EyeComponent? eye) || args.Viewport.Eye != eye.Eye)
+            return false;
+
         return WaveAmplitude > 0f || HueStrength > 0f;
     }
 

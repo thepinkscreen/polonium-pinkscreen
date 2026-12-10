@@ -8,7 +8,8 @@ namespace Content.Shared._Polonium.Hallucinations;
 /// like a real mob until the player hits it back or it runs out of time.
 /// The attacks only look and sound real: they do no damage and nobody else sees them.
 /// </summary>
-[RegisterComponent]
+[RegisterComponent, AutoGenerateComponentPause]
+[Access(typeof(SharedHallucinationSystem))]
 public sealed partial class HallucinationChaseComponent : Component
 {
     /// <summary>
@@ -42,8 +43,9 @@ public sealed partial class HallucinationChaseComponent : Component
     public SoundSpecifier? HitSound;
 
     /// <summary>
-    /// When it attacks next. Set by the client only.
+    /// When it attacks next. Set by the client only, at run time:
+    /// never saved or networked, so it has no data field or offset serializer.
     /// </summary>
-    [ViewVariables]
+    [ViewVariables, AutoPausedField]
     public TimeSpan NextAttack;
 }

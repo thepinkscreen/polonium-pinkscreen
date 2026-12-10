@@ -1,14 +1,12 @@
 using Content.Server.Administration.Logs;
 using Content.Server.Chat.Managers;
 using Content.Server.Chat.Systems;
+using Content.Shared._Polonium.Body;
 using Content.Shared._Polonium.Hallucinations;
 using Content.Shared._Polonium.Hallucinations.Effects;
 using Content.Shared.Chat;
 using Content.Shared.Database;
-using Content.Shared.Examine;
 using Content.Shared.Humanoid;
-using Content.Shared.IdentityManagement;
-using Content.Shared.Mobs.Systems;
 using Content.Shared.Random.Helpers;
 using Content.Shared.StatusEffectNew;
 using Content.Shared.StatusEffectNew.Components;
@@ -16,7 +14,6 @@ using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Random;
 using Robust.Shared.Timing;
-using Robust.Shared.Utility;
 
 namespace Content.Server._Polonium.Hallucinations;
 
@@ -24,7 +21,7 @@ namespace Content.Server._Polonium.Hallucinations;
 /// Decides when a hallucinating player hallucinates and what. Runs the server side of a hallucination
 /// (fake speech, status effects) and sends the rest only to that player's client.
 /// </summary>
-public sealed partial class HallucinationSystem : EntitySystem
+public sealed partial class HallucinationSystem : SharedHallucinationSystem
 {
     [Dependency] private IAdminLogManager _adminLog = default!;
     [Dependency] private IChatManager _chatManager = default!;
@@ -33,9 +30,8 @@ public sealed partial class HallucinationSystem : EntitySystem
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private ChatSystem _chat = default!;
     [Dependency] private EntityLookupSystem _lookup = default!;
-    [Dependency] private ExamineSystemShared _examine = default!;
-    [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private StatusEffectsSystem _statusEffects = default!;
+    [Dependency] private SharedTransformSystem _transform = default!;
 
     /// <summary>
     /// How many hallucinations are tried when the picked one can't happen, e.g. a voice with nobody around.
@@ -43,7 +39,7 @@ public sealed partial class HallucinationSystem : EntitySystem
     private const int PickAttempts = 3;
 
     private readonly HashSet<Entity<HumanoidProfileComponent>> _nearbyHumanoids = new();
-    private readonly List<EntityUid> _speakers = new();
+    private readonly List<EntityUid> _people = new();
 
     public override void Initialize()
     {
@@ -77,13 +73,13 @@ public sealed partial class HallucinationSystem : EntitySystem
             if (effect.AppliedTo is not { } target || now < effect.StartEffectTime)
                 continue;
 
-            if (hallucination.NextHallucination == TimeSpan.Zero)
+            if (hallucination.NextHallucination is not { } next)
             {
                 hallucination.NextHallucination = now + _random.Next(hallucination.MaxFirstDelay);
                 continue;
             }
 
-            if (now < hallucination.NextHallucination)
+            if (now < next)
                 continue;
 
             var remaining = effect.EndEffectTime is { } end ? end - now : TimeSpan.MaxValue;
@@ -123,9 +119,11 @@ public sealed partial class HallucinationSystem : EntitySystem
     /// <summary>
     /// Shows the player a random hallucination from the pool. Tries a few times if the picked one can't happen.
     /// </summary>
-    public bool TryHallucinateFromPool(EntityUid target, ProtoId<HallucinationPoolPrototype> poolId)
+    public bool TryHallucinateFromPool(Entity<ActorComponent?> target, ProtoId<HallucinationPoolPrototype> poolId)
     {
-        if (!_proto.Resolve(poolId, out var pool) || pool.Weights.Count == 0)
+        if (!Resolve(target, ref target.Comp, false)
+            || !_proto.Resolve(poolId, out var pool)
+            || pool.Weights.Count == 0)
             return false;
 
         for (var i = 0; i < PickAttempts; i++)
@@ -141,10 +139,10 @@ public sealed partial class HallucinationSystem : EntitySystem
     /// Shows the player one hallucination. Fails if the player isn't controlled by anyone
     /// or the hallucination needs something that isn't there, e.g. somebody to speak.
     /// </summary>
-    public bool TryHallucinate(EntityUid target, ProtoId<HallucinationPrototype> hallucinationId)
+    public bool TryHallucinate(Entity<ActorComponent?> target, ProtoId<HallucinationPrototype> hallucinationId)
     {
-        if (!_proto.Resolve(hallucinationId, out var hallucination)
-            || !TryComp<ActorComponent>(target, out var actor))
+        if (!Resolve(target, ref target.Comp, false)
+            || !_proto.Resolve(hallucinationId, out var hallucination))
             return false;
 
         // Check everything first, so a hallucination never happens only halfway.
@@ -157,11 +155,11 @@ public sealed partial class HallucinationSystem : EntitySystem
 
             if (effect is HallucinationSpeechEffect speech
                 && speaker == null
-                && !TryPickSpeaker(target, speech.Range, out speaker))
+                && !TryPickPerson(target, speech.Range, out speaker))
                 return false;
 
             // A disguise needs somebody to put it on.
-            if (effect is HallucinationDisguiseEffect disguise && !TryPickSpeaker(target, disguise.Range, out _))
+            if (effect is HallucinationDisguiseEffect disguise && !TryPickPerson(target, disguise.Range, out _))
                 return false;
         }
 
@@ -170,10 +168,10 @@ public sealed partial class HallucinationSystem : EntitySystem
             switch (effect)
             {
                 case HallucinationSpeechEffect speech when speaker != null:
-                    FakeSpeech(target, speaker.Value, speech, actor.PlayerSession);
+                    FakeSpeech(target, speaker.Value, speech, target.Comp.PlayerSession);
                     break;
                 case HallucinationStatusEffect status:
-                    _statusEffects.TryAddStatusEffectDuration(target, status.EffectProto, status.Duration);
+                    _statusEffects.TryUpdateStatusEffectDuration(target, status.EffectProto, status.Duration);
                     break;
                 // The player may attack somebody they see as a monster, admins need to know when that could happen.
                 case HallucinationDisguiseEffect disguise:
@@ -184,37 +182,40 @@ public sealed partial class HallucinationSystem : EntitySystem
         }
 
         if (hasClientEffects)
-            RaiseNetworkEvent(new HallucinationEvent(GetNetEntity(target), hallucinationId), actor.PlayerSession);
+            RaiseNetworkEvent(new HallucinationEvent(GetNetEntity(target), hallucinationId), target.Comp.PlayerSession);
 
         return true;
     }
 
     private bool CanHallucinate(EntityUid target)
     {
-        return HasComp<ActorComponent>(target) && !_mobState.IsIncapacitated(target);
+        return HasComp<ActorComponent>(target) && !MobState.IsIncapacitated(target);
     }
 
-    private bool TryPickSpeaker(EntityUid target, float range, out EntityUid? speaker)
+    /// <summary>
+    /// Picks a random person near the player that a hallucination may use.
+    /// Whether they could really speak isn't checked: CanSpeak has side effects (popups for the muted, it uses up
+    /// a sleeper's crit speech), and a muzzled person "speaking" is a fair hint for the player that they hallucinate.
+    /// </summary>
+    private bool TryPickPerson(EntityUid target, float range, out EntityUid? person)
     {
-        speaker = null;
+        person = null;
         _nearbyHumanoids.Clear();
-        _speakers.Clear();
+        _people.Clear();
         _lookup.GetEntitiesInRange(Transform(target).Coordinates, range, _nearbyHumanoids);
 
         foreach (var humanoid in _nearbyHumanoids)
         {
-            if (humanoid.Owner == target
-                || _mobState.IsIncapacitated(humanoid)
-                || !_examine.InRangeUnOccluded(target, humanoid, range))
+            if (!CanUsePerson(target, humanoid, range))
                 continue;
 
-            _speakers.Add(humanoid);
+            _people.Add(humanoid);
         }
 
-        if (_speakers.Count == 0)
+        if (_people.Count == 0)
             return false;
 
-        speaker = _random.Pick(_speakers);
+        person = _random.Pick(_people);
         return true;
     }
 
@@ -231,15 +232,17 @@ public sealed partial class HallucinationSystem : EntitySystem
         var spaceIndex = fullName.IndexOf(' ');
         var firstName = spaceIndex > 0 ? fullName[..spaceIndex] : fullName;
 
+        // Goes through the same steps as real speech (accent, voice name, the listener's hearing), so it looks the same.
         var message = Loc.GetString(dataset.Values[_random.Next(dataset.Values.Count)], ("name", firstName), ("target", target));
-        var verb = _chat.GetSpeechVerb(speaker, message);
-        var wrapped = Loc.GetString(verb.Bold ? "chat-manager-entity-say-bold-wrap-message" : "chat-manager-entity-say-wrap-message",
-            ("entityName", FormattedMessage.EscapeText(Identity.Name(speaker, EntityManager, target))),
-            ("verb", Loc.GetString(_random.Pick(verb.SpeechVerbStrings))),
-            ("fontType", verb.FontId),
-            ("fontSize", verb.FontSize),
-            ("message", FormattedMessage.EscapeText(message)));
+        message = _chat.TransformSpeech(speaker, message);
+        if (message.Length == 0)
+            return;
 
-        _chatManager.ChatMessageToOne(ChatChannel.Local, message, wrapped, speaker, false, session.Channel);
+        var wrapped = _chat.WrapSpeech(speaker, message, null, out _);
+        var distance = (_transform.GetWorldPosition(target) - _transform.GetWorldPosition(speaker)).Length();
+        var heard = new ListenerHearsMessageEvent(ChatChannel.Local, distance, message, wrapped);
+        RaiseLocalEvent(target, ref heard);
+
+        _chatManager.ChatMessageToOne(ChatChannel.Local, heard.Message, heard.WrappedMessage, speaker, false, session.Channel);
     }
 }

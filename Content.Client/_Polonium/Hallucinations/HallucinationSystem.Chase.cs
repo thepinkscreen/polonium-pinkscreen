@@ -4,6 +4,7 @@ using Content.Shared._Polonium.Hallucinations;
 using Content.Shared.Physics;
 using Content.Shared.Weapons.Melee;
 using Content.Shared.Weapons.Melee.Events;
+using Robust.Client.GameObjects;
 using Robust.Shared.Map;
 using Robust.Shared.Player;
 
@@ -92,12 +93,16 @@ public sealed partial class HallucinationSystem
             || !TryGetAttack(player, ev.Weapon, ev.Coordinates, out var playerPosition, out var aim, out var melee))
             return;
 
-        var query = EntityQueryEnumerator<HallucinationChaseComponent>();
-        while (query.MoveNext(out var uid, out _))
+        var query = EntityQueryEnumerator<HallucinationChaseComponent, SpriteComponent>();
+        while (query.MoveNext(out var uid, out _, out var sprite))
         {
             var position = _transform.GetWorldPosition(uid);
-            if (Vector2.Distance(position, playerPosition) <= melee.Range
-                && Vector2.Distance(position, aim) <= LightAttackHitRadius)
+            if (Vector2.Distance(position, playerPosition) > melee.Range)
+                continue;
+
+            // Clicking anywhere on what the player sees hits it, also when its sprite is drawn off its position.
+            if (Vector2.Distance(position, aim) <= LightAttackHitRadius
+                || _sprite.CalculateBounds((uid, sprite), position, _transform.GetWorldRotation(uid), _eye.CurrentEye.Rotation).Contains(aim))
                 QueueDel(uid);
         }
     }

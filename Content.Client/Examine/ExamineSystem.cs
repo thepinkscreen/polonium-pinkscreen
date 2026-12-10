@@ -38,6 +38,7 @@ namespace Content.Client.Examine
         public const string StyleClassEntityTooltip = "entity-tooltip";
 
         private EntityUid _examinedEntity;
+        private EntityUid? _examinedInPlaceOf; // Polonium: the real entity when the player examines what they see in its place
         private Popup? _examineTooltipOpen;
         private ScreenCoordinates _popupPos;
         private CancellationTokenSource? _requestCancelTokenSource;
@@ -78,7 +79,8 @@ namespace Content.Client.Examine
             if (_examineTooltipOpen is not {Visible: true}) return;
             if (!_examinedEntity.Valid || _playerManager.LocalEntity is not { } player) return;
 
-            if (!CanExamine(player, _examinedEntity))
+            // Polonium: range of the real entity, and close once what the player saw in its place is gone
+            if (!CanExamine(player, _examinedInPlaceOf ?? _examinedEntity) || Deleted(_examinedEntity))
                 CloseTooltip();
         }
 
@@ -159,12 +161,18 @@ namespace Content.Client.Examine
             // since there's probably one open already if it's coming in from the server.
             var entity = GetEntity(ev.EntityUid);
 
+            if (TryExamineInPlaceOf(player.Value, entity, ev.CenterAtCursor)) // Polonium
+                return;
+
             OpenTooltip(player.Value, entity, ev.CenterAtCursor, ev.OpenAtOldTooltip, ev.KnowTarget);
             UpdateTooltipInfo(player.Value, entity, ev.Message, ev.Verbs, getVerbs: false);
         }
 
         public override void SendExamineTooltip(EntityUid player, EntityUid target, FormattedMessage message, bool getVerbs, bool centerAtCursor)
         {
+            if (TryExamineInPlaceOf(player, target, centerAtCursor)) // Polonium
+                return;
+
             OpenTooltip(player, target, centerAtCursor);
             UpdateTooltipInfo(player, target, message, getVerbs: getVerbs);
         }
@@ -416,12 +424,14 @@ namespace Content.Client.Examine
             // Polonium: examine whatever the player sees in place of the entity, e.g. while hallucinating
             var seen = new GetSeenEntityEvent(playerEnt.Value, entity);
             RaiseLocalEvent(ref seen);
+            var original = entity;
             entity = seen.Target;
             // Polonium end
 
             FormattedMessage message;
 
             OpenTooltip(playerEnt.Value, entity, centeredOnCursor, false);
+            _examinedInPlaceOf = entity != original ? original : null; // Polonium
 
             // Always update tooltip info from client first.
             // If we get it wrong, server will correct us later anyway.
@@ -442,8 +452,24 @@ namespace Content.Client.Examine
             RaiseLocalEvent(entity, new ClientExaminedEvent(entity, playerEnt.Value));
         }
 
+        // Polonium: details about an entity the player sees as something else, e.g. its ID card or health, would give it
+        // away, so the player examines what they see in its place instead.
+        private bool TryExamineInPlaceOf(EntityUid player, EntityUid target, bool centerAtCursor)
+        {
+            var seen = new GetSeenEntityEvent(player, target);
+            RaiseLocalEvent(ref seen);
+            if (seen.Target == target)
+                return false;
+
+            DoExamine(target, centerAtCursor, player);
+            return true;
+        }
+        // Polonium end
+
         private void CloseTooltip()
         {
+            _examinedInPlaceOf = null; // Polonium
+
             if (_examineTooltipOpen != null)
             {
                 foreach (var control in _examineTooltipOpen.Children)

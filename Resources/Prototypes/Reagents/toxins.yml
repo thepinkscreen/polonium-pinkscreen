@@ -355,11 +355,12 @@
         effectProto: StatusEffectSeeingRainbow
         type: Add
         time: 10
-      # Polonium: proper hallucinations instead of the upstream TODO
+      # Polonium: proper hallucinations
       - !type:ModifyStatusEffect
         effectProto: StatusEffectPoloniumHallucinations
         type: Add
         time: 10
+  # TODO: PROPER hallucinations
 
 - type: reagent
   id: Histamine

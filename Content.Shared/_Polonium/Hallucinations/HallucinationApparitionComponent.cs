@@ -7,6 +7,7 @@ namespace Content.Shared._Polonium.Hallucinations;
 /// and goes away after a while or when they come close.
 /// </summary>
 [RegisterComponent, AutoGenerateComponentPause]
+[Access(typeof(SharedHallucinationSystem))]
 public sealed partial class HallucinationApparitionComponent : Component
 {
     /// <summary>

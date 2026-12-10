@@ -7,6 +7,7 @@ namespace Content.Shared._Polonium.Hallucinations;
 /// Use only on a status effect entity.
 /// </summary>
 [RegisterComponent, NetworkedComponent]
+[Access(typeof(SharedHallucinationSystem))]
 public sealed partial class ScreenWaveStatusEffectComponent : Component
 {
     /// <summary>
@@ -38,10 +39,4 @@ public sealed partial class ScreenWaveStatusEffectComponent : Component
     /// </summary>
     [DataField]
     public TimeSpan FadeOut = TimeSpan.FromSeconds(3);
-
-    /// <summary>
-    /// When the effect started on this client, for the fade in. Set by the client only.
-    /// </summary>
-    [ViewVariables]
-    public TimeSpan AppliedTime;
 }

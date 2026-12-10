@@ -1,6 +1,5 @@
 using Content.Shared._Polonium.Hallucinations;
 using Content.Shared.CCVar;
-using Content.Shared.StatusEffectNew;
 using Content.Shared.StatusEffectNew.Components;
 using Robust.Client.Graphics;
 using Robust.Client.Player;
@@ -37,25 +36,18 @@ public sealed partial class HallucinationScreenSystem : EntitySystem
     private bool _reducedMotion;
     private float _hueTime;
 
+    // Strengths shown last frame. They rise no faster than the effect's fade in, also when an effect that was
+    // fading out gets lengthened, so the screen never jumps to full strength.
+    private float _waveAmplitude;
+    private float _hueStrength;
+
     public override void Initialize()
     {
         base.Initialize();
 
-        _overlay = new HallucinationScreenOverlay(_proto);
+        _overlay = new HallucinationScreenOverlay(_proto, EntityManager, _player);
         _overlays.AddOverlay(_overlay);
         Subs.CVar(_config, CCVars.HallucinationReducedMotion, value => _reducedMotion = value, true);
-        SubscribeLocalEvent<ScreenWaveStatusEffectComponent, StatusEffectAppliedEvent>(OnWaveApplied);
-        SubscribeLocalEvent<HueShiftStatusEffectComponent, StatusEffectAppliedEvent>(OnHueApplied);
-    }
-
-    private void OnWaveApplied(Entity<ScreenWaveStatusEffectComponent> ent, ref StatusEffectAppliedEvent args)
-    {
-        ent.Comp.AppliedTime = _timing.CurTime;
-    }
-
-    private void OnHueApplied(Entity<HueShiftStatusEffectComponent> ent, ref StatusEffectAppliedEvent args)
-    {
-        ent.Comp.AppliedTime = _timing.CurTime;
     }
 
     public override void Shutdown()
@@ -73,10 +65,16 @@ public sealed partial class HallucinationScreenSystem : EntitySystem
         _overlay.HueStrength = 0f;
 
         if (_player.LocalEntity is not { } player)
+        {
+            _waveAmplitude = 0f;
+            _hueStrength = 0f;
             return;
+        }
 
         var now = _timing.CurTime;
 
+        var waveTarget = 0f;
+        var waveRise = float.PositiveInfinity;
         var waveSpeed = 0f;
         var waves = EntityQueryEnumerator<ScreenWaveStatusEffectComponent, StatusEffectComponent>();
         while (waves.MoveNext(out var wave, out var effect))
@@ -84,15 +82,18 @@ public sealed partial class HallucinationScreenSystem : EntitySystem
             if (effect.AppliedTo != player)
                 continue;
 
-            var amplitude = wave.Amplitude * GetFade(now, wave.AppliedTime, effect.EndEffectTime, wave.FadeIn, wave.FadeOut);
-            if (amplitude <= _overlay.WaveAmplitude)
+            var amplitude = wave.Amplitude * GetFadeOut(now, effect.EndEffectTime, wave.FadeOut);
+            if (amplitude <= waveTarget)
                 continue;
 
-            _overlay.WaveAmplitude = amplitude;
+            waveTarget = amplitude;
+            waveRise = GetRiseRate(wave.Amplitude, wave.FadeIn);
             _overlay.WaveFrequency = wave.Frequency;
             waveSpeed = wave.Speed;
         }
 
+        var hueTarget = 0f;
+        var hueRise = float.PositiveInfinity;
         var hueTurnsPerSecond = 0f;
         var hues = EntityQueryEnumerator<HueShiftStatusEffectComponent, StatusEffectComponent>();
         while (hues.MoveNext(out var hue, out var effect))
@@ -100,13 +101,19 @@ public sealed partial class HallucinationScreenSystem : EntitySystem
             if (effect.AppliedTo != player)
                 continue;
 
-            var strength = hue.Strength * GetFade(now, hue.AppliedTime, effect.EndEffectTime, hue.FadeIn, hue.FadeOut);
-            if (strength <= _overlay.HueStrength)
+            var strength = hue.Strength * GetFadeOut(now, effect.EndEffectTime, hue.FadeOut);
+            if (strength <= hueTarget)
                 continue;
 
-            _overlay.HueStrength = strength;
+            hueTarget = strength;
+            hueRise = GetRiseRate(hue.Strength, hue.FadeIn);
             hueTurnsPerSecond = hue.Period > TimeSpan.Zero ? 1f / (float) hue.Period.TotalSeconds : 0f;
         }
+
+        _waveAmplitude = Approach(_waveAmplitude, waveTarget, waveRise * frameTime);
+        _hueStrength = Approach(_hueStrength, hueTarget, hueRise * frameTime);
+        _overlay.WaveAmplitude = _waveAmplitude;
+        _overlay.HueStrength = _hueStrength;
 
         if (_reducedMotion)
         {
@@ -122,18 +129,30 @@ public sealed partial class HallucinationScreenSystem : EntitySystem
     }
 
     /// <summary>
-    /// Strength from 0 to 1: rises during the fade in after the effect starts and falls during the fade out before it ends.
+    /// Strength from 0 to 1: falls during the fade out before the effect ends.
     /// </summary>
-    private static float GetFade(TimeSpan now, TimeSpan applied, TimeSpan? end, TimeSpan fadeIn, TimeSpan fadeOut)
+    private static float GetFadeOut(TimeSpan now, TimeSpan? end, TimeSpan fadeOut)
     {
-        var fade = 1f;
+        if (fadeOut <= TimeSpan.Zero || end is not { } endTime)
+            return 1f;
 
-        if (fadeIn > TimeSpan.Zero && applied > TimeSpan.Zero)
-            fade = Math.Min(fade, (float) ((now - applied) / fadeIn));
+        return Math.Clamp((float) ((endTime - now) / fadeOut), 0f, 1f);
+    }
 
-        if (fadeOut > TimeSpan.Zero && end is { } endTime)
-            fade = Math.Min(fade, (float) ((endTime - now) / fadeOut));
+    /// <summary>
+    /// How fast the strength may rise, per second, to go from nothing to full strength in the fade in time.
+    /// </summary>
+    private static float GetRiseRate(float fullStrength, TimeSpan fadeIn)
+    {
+        return fadeIn > TimeSpan.Zero ? fullStrength / (float) fadeIn.TotalSeconds : float.PositiveInfinity;
+    }
 
-        return Math.Clamp(fade, 0f, 1f);
+    /// <summary>
+    /// Moves the shown strength to the target. It drops at once, as the fade out is already smooth,
+    /// but rises by at most the given step.
+    /// </summary>
+    private static float Approach(float current, float target, float maxRise)
+    {
+        return target <= current ? target : MathF.Min(target, current + maxRise);
     }
 }
