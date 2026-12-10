@@ -905,7 +905,7 @@
 
 - type: entity
   id: ComputerCargoOrders
-  parent: BaseComputerAiAccess
+  parent: [ BaseComputerAiAccess, BaseAccountingConsole ] # Polonium: department heads manage their people's accounts here
   name: cargo request computer
   description: Used to order supplies and approve requests.
   components:
@@ -922,6 +922,8 @@
     interfaces:
       enum.CargoConsoleUiKey.Orders:
         type: CargoOrderConsoleBoundUserInterface
+      enum.AccountingConsoleUiKey.Key: # Polonium
+        type: AccountingConsoleBoundUserInterface
       enum.WiresUiKey.Key:
         type: WiresBoundUserInterface
   - type: Computer
@@ -1095,7 +1097,7 @@
     - Cargo
 
 - type: entity
-  parent: BaseComputerAiAccess
+  parent: [ BaseComputerAiAccess, BaseAccountingConsole ] # Polonium: the Head of Personnel manages every account here
   id: ComputerFundingAllocation
   name: funding allocation computer
   description: Terminal for controlling the distribution of funds and pay to departments.
@@ -1112,6 +1114,8 @@
     interfaces:
       enum.FundingAllocationConsoleUiKey.Key:
         type: FundingAllocationConsoleBoundUserInterface
+      enum.AccountingConsoleUiKey.Key: # Polonium
+        type: AccountingConsoleBoundUserInterface
       enum.WiresUiKey.Key:
         type: WiresBoundUserInterface
   - type: Computer

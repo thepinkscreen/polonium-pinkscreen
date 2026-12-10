@@ -37,8 +37,12 @@ Kierownik Personelu ma w szafce płytkę konsoli księgowej i buduje ją sam. Za
 - karta z dostępem Kierownika Personelu (Kierownik Personelu i Kapitan) widzi wszystkie konta i może wszystko, także zamrażać konta,
 - karta szefa działu (Główny Inżynier, Ordynator, Komendant, Kierownik Badań, Kwatermistrz) widzi tylko ludzi swojego działu i jego pomocników. Nie zamraża kont.
 
+Nie każdy dział ma miejsce na osobną konsolę, dlatego te same funkcje mają konsole zamówień działów i konsola alokacji funduszy na mostku. Włóż do niej kartę ID i wybierz „Księgowość działu” z menu konsoli (Alt + kliknięcie). Co zobaczysz, zależy od karty, tak samo jak w konsoli księgowej.
+
 <Box>
   <GuideEntityEmbed Entity="ComputerAccounting"/>
+  <GuideEntityEmbed Entity="ComputerCargoOrdersEngineering"/>
+  <GuideEntityEmbed Entity="ComputerFundingAllocation"/>
 </Box>
 
 Konsola pokazuje wszystkie konta stacji z saldem i historią. Na wybranym koncie możesz:

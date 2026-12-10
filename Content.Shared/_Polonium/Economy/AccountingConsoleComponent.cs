@@ -8,8 +8,9 @@ namespace Content.Shared._Polonium.Economy;
 
 /// <summary>
 /// The console for personal accounts: salary multipliers, bonuses, department helpers, freezing and salary advances.
-/// It works only with an ID card in its slot that passes the console's access reader. A card with
-/// <see cref="FullAccess"/> manages everyone, a department head's card only the head's department.
+/// It works only with an ID card in its slot. A card with <see cref="FullAccess"/> manages everyone,
+/// a card with one of <see cref="DepartmentAccess"/> only that head's department, any other card nobody.
+/// It is a console of its own or part of a department request or funding allocation console.
 /// </summary>
 [RegisterComponent, NetworkedComponent, Access(typeof(SharedAccountingConsoleSystem))]
 public sealed partial class AccountingConsoleComponent : Component

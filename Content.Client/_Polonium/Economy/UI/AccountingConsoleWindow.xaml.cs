@@ -273,6 +273,10 @@ public sealed partial class AccountingConsoleWindow : FancyWindow
         if (account == null || _state == null)
             return;
 
+        // A scroll container reports no size to its parent, so when a hint below grows by a line nothing
+        // re-arranges the panel and the next section overlaps it until the next scroll. Lay it out again.
+        DetailsScroll.InvalidateMeasure();
+
         NameLabel.Text = account.Name;
         SubLabel.Text = Loc.GetString("accounting-console-account-sub", ("job", account.Job), ("number", account.Number));
 

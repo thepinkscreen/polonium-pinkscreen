@@ -1,9 +1,13 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Content.Shared._Polonium.Economy;
+using Content.Server.Popups;
+using Content.Server.Power.EntitySystems;
 using Content.Shared.Access.Systems;
 using Content.Shared.Cargo.Prototypes;
 using Content.Shared.Station.Systems;
+using Content.Shared.UserInterface;
+using Content.Shared.Verbs;
 using Robust.Shared.Containers;
 using Robust.Shared.Prototypes;
 
@@ -15,12 +19,16 @@ namespace Content.Server._Polonium.Economy;
 /// A department head sees and manages only their department; the Head of Personnel and the Captain manage
 /// everyone and can also freeze accounts. Nobody can change their own account.
 /// An admin console needs no card and works with the accounts of every station.
+/// Consoles with another main screen (department request consoles, funding allocation) open the accounts
+/// through a verb instead.
 /// </summary>
 public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSystem
 {
     [Dependency] private AccessReaderSystem _accessReader = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private PersonalBankSystem _bank = default!;
+    [Dependency] private PopupSystem _popup = default!;
+    [Dependency] private PowerReceiverSystem _power = default!;
     [Dependency] private SharedIdCardSystem _idCard = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private StationSystem _station = default!;
@@ -30,6 +38,7 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
         base.Initialize();
 
         SubscribeLocalEvent<AccountingConsoleComponent, BoundUIOpenedEvent>(OnUiOpened);
+        SubscribeLocalEvent<AccountingConsoleComponent, GetVerbsEvent<AlternativeVerb>>(OnGetVerbs);
         SubscribeLocalEvent<AccountingConsoleComponent, EntInsertedIntoContainerMessage>(OnCardChanged);
         SubscribeLocalEvent<AccountingConsoleComponent, EntRemovedFromContainerMessage>(OnCardChanged);
         SubscribeLocalEvent<AccountingConsoleComponent, AccountingConsoleSelectMessage>(OnSelect);
@@ -44,6 +53,39 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
     private void OnUiOpened(Entity<AccountingConsoleComponent> ent, ref BoundUIOpenedEvent args)
     {
         UpdateUi(ent, null);
+    }
+
+    /// <summary>
+    /// Offers the accounts on consoles whose activation opens another screen.
+    /// </summary>
+    private void OnGetVerbs(Entity<AccountingConsoleComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
+    {
+        if (!args.CanAccess || !args.CanInteract || args.Hands == null)
+            return;
+
+        if (TryComp<ActivatableUIComponent>(ent, out var activatable) &&
+            Equals(activatable.Key, AccountingConsoleUiKey.Key))
+            return;
+
+        var user = args.User;
+        args.Verbs.Add(new AlternativeVerb
+        {
+            Text = Loc.GetString("accounting-console-open-verb"),
+            // above ejecting the card, so alt-click opens the accounts
+            Priority = 10,
+            Act = () => OpenAccounts(ent, user),
+        });
+    }
+
+    private void OpenAccounts(Entity<AccountingConsoleComponent> ent, EntityUid user)
+    {
+        if (!_power.IsPowered(ent.Owner))
+        {
+            _popup.PopupEntity(Loc.GetString("accounting-console-not-powered"), ent, user);
+            return;
+        }
+
+        _ui.OpenUi(ent.Owner, AccountingConsoleUiKey.Key, user);
     }
 
     private void OnCardChanged<T>(Entity<AccountingConsoleComponent> ent, ref T args) where T : ContainerModifiedMessage
@@ -167,7 +209,9 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
         if (ent.Comp.AdminSignature != null)
             return true;
 
-        if (ent.Comp.IdSlot.Item is not { } card || !_accessReader.IsAllowed(card, ent))
+        // The access lists below decide, not the console's access reader: on a department request console
+        // that reader guards the orders, so it lets in every engineer but would keep out the Head of Personnel.
+        if (ent.Comp.IdSlot.Item is not { } card)
             return false;
 
         var tags = _accessReader.FindAccessTags(card, new HashSet<EntityUid> { card });

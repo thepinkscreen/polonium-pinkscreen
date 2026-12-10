@@ -1,8 +1,9 @@
+# The accounts part of a console: the ID card slot and which head manages which department.
+# Department request consoles and the funding allocation console have it too, because not every department
+# has room for an accounting computer.
 - type: entity
-  parent: BaseComputerAiAccess
-  id: ComputerAccounting
-  name: accounting computer
-  description: Terminal for managing the crew's personal accounts. Insert an ID card with access to change salaries, freeze accounts and pay advances.
+  abstract: true
+  id: BaseAccountingConsole
   components:
   - type: AccountingConsole
     idSlot:
@@ -20,8 +21,13 @@
       HeadOfSecurity: Security
       ResearchDirector: Science
       Quartermaster: Cargo
-  - type: AccessReader
-    access: [["HeadOfPersonnel"], ["ChiefEngineer"], ["ChiefMedicalOfficer"], ["HeadOfSecurity"], ["ResearchDirector"], ["Quartermaster"]]
+
+- type: entity
+  parent: [ BaseComputerAiAccess, BaseAccountingConsole ]
+  id: ComputerAccounting
+  name: accounting computer
+  description: Terminal for managing the crew's personal accounts. Insert an ID card with access to change salaries, freeze accounts and pay advances.
+  components:
   - type: ActivatableUI
     key: enum.AccountingConsoleUiKey.Key
   - type: UserInterface
