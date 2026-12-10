@@ -1,0 +1,59 @@
+using Content.Shared._Polonium.Economy;
+
+namespace Content.Server._Polonium.Economy;
+
+/// <summary>
+/// The station's board of contracts that crew members post for each other in NanoBank. Lives on the station
+/// entity and is added with the first contract. Finished contracts are removed; the account histories keep them.
+/// </summary>
+[RegisterComponent, Access(typeof(ContractBoardSystem))]
+public sealed partial class ContractBoardComponent : Component
+{
+    /// <summary>
+    /// Unfinished contracts, oldest first.
+    /// </summary>
+    [ViewVariables]
+    public List<BankContract> Contracts = new();
+
+    /// <summary>
+    /// Number of the next contract.
+    /// </summary>
+    [ViewVariables]
+    public int NextId = 1;
+}
+
+/// <summary>
+/// A paid task one crew member offers to the others. Its reward already left the poster's account and waits here.
+/// </summary>
+public sealed class BankContract
+{
+    [ViewVariables]
+    public int Id;
+
+    [ViewVariables]
+    public string Title = string.Empty;
+
+    [ViewVariables]
+    public string Description = string.Empty;
+
+    [ViewVariables]
+    public int Reward;
+
+    [ViewVariables]
+    public int PosterAccount;
+
+    [ViewVariables]
+    public string PosterName = string.Empty;
+
+    [ViewVariables]
+    public BankContractStatus Status;
+
+    /// <summary>
+    /// Account of whoever took the contract, while it is taken.
+    /// </summary>
+    [ViewVariables]
+    public int? TakerAccount;
+
+    [ViewVariables]
+    public string? TakerName;
+}

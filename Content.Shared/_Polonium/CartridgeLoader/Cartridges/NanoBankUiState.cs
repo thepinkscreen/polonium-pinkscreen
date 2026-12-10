@@ -103,7 +103,53 @@ public sealed class NanoBankUiState(NanoBankStatus status) : BoundUserInterfaceS
     /// Owner of <see cref="RecipientNumber"/>, or null if no such account exists.
     /// </summary>
     public string? RecipientName;
+
+    /// <summary>
+    /// The owner's job lets them sign up as a department helper.
+    /// </summary>
+    public bool CanBeHelper;
+
+    /// <summary>
+    /// Name of the department the owner helps out, or null.
+    /// </summary>
+    public string? HelperDepartment;
+
+    /// <summary>
+    /// Name of the department the owner asked to help, or null.
+    /// </summary>
+    public string? HelperRequest;
+
+    /// <summary>
+    /// Departments the owner can sign up to.
+    /// </summary>
+    public List<NanoBankDepartment> HelperDepartments = new();
+
+    /// <summary>
+    /// Every unfinished contract on the station's board, newest first.
+    /// </summary>
+    public List<BankContractEntry> Contracts = new();
+
+    /// <summary>
+    /// The ID card can settle disputes over taken contracts.
+    /// </summary>
+    public bool Arbiter;
+
+    /// <summary>
+    /// Smallest reward of a new contract.
+    /// </summary>
+    public int ContractMinReward;
+
+    /// <summary>
+    /// Fee for posting a contract, as a fraction of its reward.
+    /// </summary>
+    public float ContractFee;
 }
+
+/// <summary>
+/// A department a helper can sign up to.
+/// </summary>
+[Serializable, NetSerializable]
+public readonly record struct NanoBankDepartment(ProtoId<CargoAccountPrototype> Id, string Name);
 
 /// <summary>
 /// Looks up the owner of an account before sending a transfer to it.
@@ -147,4 +193,37 @@ public sealed class NanoBankOrderMessage(ProtoId<CargoProductPrototype> product,
 public sealed class NanoBankPayFineMessage(int fineId) : CartridgeMessageEvent
 {
     public readonly int FineId = fineId;
+}
+
+/// <summary>
+/// Asks the department's head to take the owner on as a helper.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class NanoBankHelperRequestMessage(ProtoId<CargoAccountPrototype> department) : CartridgeMessageEvent
+{
+    public readonly ProtoId<CargoAccountPrototype> Department = department;
+}
+
+/// <summary>
+/// Withdraws the request to help a department, or stops helping there.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class NanoBankHelperEndMessage : CartridgeMessageEvent;
+
+/// <summary>
+/// Posts a contract on the station's board. The reward and the fee leave the account at once.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class NanoBankContractPostMessage(string title, string description, int reward) : CartridgeMessageEvent
+{
+    public readonly string Title = title;
+    public readonly string Description = description;
+    public readonly int Reward = reward;
+}
+
+[Serializable, NetSerializable]
+public sealed class NanoBankContractActionMessage(int contract, BankContractAction action) : CartridgeMessageEvent
+{
+    public readonly int Contract = contract;
+    public readonly BankContractAction Action = action;
 }

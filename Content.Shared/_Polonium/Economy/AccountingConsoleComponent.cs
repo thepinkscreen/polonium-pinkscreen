@@ -1,11 +1,15 @@
+using Content.Shared.Access;
+using Content.Shared.Cargo.Prototypes;
 using Content.Shared.Containers.ItemSlots;
 using Robust.Shared.GameStates;
+using Robust.Shared.Prototypes;
 
 namespace Content.Shared._Polonium.Economy;
 
 /// <summary>
-/// The Head of Personnel's console for personal accounts: salary multipliers, freezing and salary advances.
-/// It works only with an ID card in its slot that passes the console's access reader.
+/// The console for personal accounts: salary multipliers, bonuses, department helpers, freezing and salary advances.
+/// It works only with an ID card in its slot that passes the console's access reader. A card with
+/// <see cref="FullAccess"/> manages everyone, a department head's card only the head's department.
 /// </summary>
 [RegisterComponent, NetworkedComponent, Access(typeof(SharedAccountingConsoleSystem))]
 public sealed partial class AccountingConsoleComponent : Component
@@ -35,6 +39,18 @@ public sealed partial class AccountingConsoleComponent : Component
     /// </summary>
     [DataField]
     public float MultiplierStep = 0.1f;
+
+    /// <summary>
+    /// Access on the ID card that manages every account and can freeze them.
+    /// </summary>
+    [DataField]
+    public List<ProtoId<AccessLevelPrototype>> FullAccess = new() { "HeadOfPersonnel" };
+
+    /// <summary>
+    /// Access of each department head and the department account whose people that head manages.
+    /// </summary>
+    [DataField]
+    public Dictionary<ProtoId<AccessLevelPrototype>, ProtoId<CargoAccountPrototype>> DepartmentAccess = new();
 
     /// <summary>
     /// Set on admin consoles: they need no ID card and have no card slot, list the accounts of every station

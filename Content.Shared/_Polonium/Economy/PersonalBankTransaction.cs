@@ -45,4 +45,10 @@ public enum PersonalBankTransactionKind : byte
     CardSale,
     FineExpired,
     AdminUnlock,
+    Bonus,
+    HelperJoined,
+    HelperLeft,
+    ContractPosted,
+    ContractRefunded,
+    ContractReward,
 }

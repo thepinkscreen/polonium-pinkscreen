@@ -1,4 +1,5 @@
 using Content.Shared._Polonium.Economy;
+using Content.Shared.Cargo.Prototypes;
 using Content.Shared.Roles;
 using Content.Shared.Stacks;
 using Content.Shared.StationRecords;
@@ -61,6 +62,18 @@ public sealed partial class PersonalBankComponent : Component
     /// </summary>
     [DataField]
     public ProtoId<StackPrototype> Currency = "Credit";
+
+    /// <summary>
+    /// Bonuses each department paid in the current pay cycle, for the limit on bonuses.
+    /// </summary>
+    [ViewVariables]
+    public Dictionary<ProtoId<CargoAccountPrototype>, int> BonusesPaid = new();
+
+    /// <summary>
+    /// Jobs whose holders can sign up as a helper of a department.
+    /// </summary>
+    [DataField]
+    public List<ProtoId<JobPrototype>> HelperJobs = new() { "Passenger" };
 }
 
 /// <summary>
@@ -160,4 +173,16 @@ public sealed class PersonalBankAccount
     /// </summary>
     [ViewVariables]
     public List<PersonalBankTransaction> History = new();
+
+    /// <summary>
+    /// Department the owner helps out as a helper, accepted by its head. Its head can give the owner bonuses.
+    /// </summary>
+    [ViewVariables]
+    public ProtoId<CargoAccountPrototype>? HelperDepartment;
+
+    /// <summary>
+    /// Department the owner asked to help, waiting for its head to accept.
+    /// </summary>
+    [ViewVariables]
+    public ProtoId<CargoAccountPrototype>? HelperRequest;
 }

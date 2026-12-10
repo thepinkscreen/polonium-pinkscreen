@@ -38,6 +38,8 @@ public sealed partial class AccountingConsoleWindow : FancyWindow
     public event Action<int, float>? OnSetMultiplier;
     public event Action<int, bool>? OnSetFrozen;
     public event Action<int, int>? OnAdvance;
+    public event Action<int, int>? OnBonus;
+    public event Action<int, bool>? OnHelper;
 
     private AccountingConsoleUiState? _state;
     private readonly List<float> _multipliers = new();
@@ -60,6 +62,7 @@ public sealed partial class AccountingConsoleWindow : FancyWindow
         WelcomeEmptyIcon.SetPrototype(EmptyCardIcon);
         SetHint(FreezeHintLabel, Loc.GetString("accounting-console-freeze-hint"));
         AdvanceEdit.IsValid = s => s.Length <= MaxAmountLength && s.All(char.IsAsciiDigit);
+        BonusEdit.IsValid = s => s.Length <= MaxAmountLength && s.All(char.IsAsciiDigit);
 
         WelcomeButton.OnPressed += _ => OnCardButton?.Invoke();
         EjectButton.OnPressed += _ => OnCardButton?.Invoke();
@@ -91,6 +94,23 @@ public sealed partial class AccountingConsoleWindow : FancyWindow
             if (Selected() is { } account && int.TryParse(AdvanceEdit.Text, out var amount))
                 OnAdvance?.Invoke(account.Number, amount);
         };
+
+        BonusButton.OnPressed += _ =>
+        {
+            if (Selected() is { } account && int.TryParse(BonusEdit.Text, out var amount))
+                OnBonus?.Invoke(account.Number, amount);
+        };
+
+        HelperAcceptButton.OnPressed += _ =>
+        {
+            if (Selected() is { } account)
+                OnHelper?.Invoke(account.Number, true);
+        };
+        HelperEndButton.OnPressed += _ =>
+        {
+            if (Selected() is { } account)
+                OnHelper?.Invoke(account.Number, false);
+        };
     }
 
     private AccountingConsoleAccount? Selected()
@@ -117,6 +137,9 @@ public sealed partial class AccountingConsoleWindow : FancyWindow
         CardIcon.Visible = !state.NoCard;
         EjectButton.Visible = !state.NoCard;
         CardLabel.Text = CardText(state);
+        ScopeLabel.Text = state.FullAccess
+            ? Loc.GetString("accounting-console-scope-all")
+            : Loc.GetString("accounting-console-scope-departments", ("departments", state.Departments));
 
         ErrorLabel.Visible = state.Error != null;
         if (state.Error is { } error)
@@ -198,6 +221,23 @@ public sealed partial class AccountingConsoleWindow : FancyWindow
             HorizontalExpand = true,
             ClipText = true,
         });
+        if (account.HelperRequest != null)
+        {
+            bottom.AddChild(new Label
+            {
+                Text = Loc.GetString("accounting-console-helper-request-tag"),
+                StyleClasses = { StyleClass.Positive },
+            });
+        }
+        else if (account.HelperDepartment != null)
+        {
+            bottom.AddChild(new Label
+            {
+                Text = Loc.GetString("accounting-console-helper-tag"),
+                StyleClasses = { StyleClass.LabelSubText },
+            });
+        }
+
         if (account.Frozen)
         {
             bottom.AddChild(new Label
@@ -247,22 +287,40 @@ public sealed partial class AccountingConsoleWindow : FancyWindow
         if (selectionChanged)
         {
             AdvanceEdit.Text = string.Empty;
+            BonusEdit.Text = string.Empty;
             _pickedMultiplier = _multipliers.FindIndex(m => MathF.Abs(m - account.Multiplier) < 0.001f);
         }
 
         var salaryFixed = account.CentralCommandPaid || account.Salary <= 0;
-        _canChangeSalary = !account.Own && !salaryFixed;
+        _canChangeSalary = !account.Own && !salaryFixed && account.CanManageSalary;
         UpdateMultiplier();
 
+        var salaryHint = Loc.GetString(account.Own
+            ? "accounting-console-hint-own"
+            : salaryFixed
+                ? "accounting-console-hint-fixed"
+                : "accounting-console-hint-other-department");
         SalaryHintLabel.Visible = !_canChangeSalary;
-        SetHint(SalaryHintLabel, Loc.GetString(account.Own ? "accounting-console-hint-own" : "accounting-console-hint-fixed"));
+        SetHint(SalaryHintLabel, salaryHint);
 
         AdvanceButton.Disabled = !_canChangeSalary || account.Frozen || account.AdvanceOwed > 0;
         AdvanceEdit.Editable = !AdvanceButton.Disabled;
         SetHint(AdvanceHintLabel, _canChangeSalary
             ? Loc.GetString("accounting-console-hint-advance", ("max", account.Salary))
-            : Loc.GetString(account.Own ? "accounting-console-hint-own" : "accounting-console-hint-fixed"));
+            : salaryHint);
 
+        var canBonus = !account.Own && account.BonusDepartment != null;
+        BonusButton.Disabled = !canBonus || account.BonusLimit <= 0;
+        BonusEdit.Editable = !BonusButton.Disabled;
+        SetHint(BonusHintLabel, account.Own
+            ? Loc.GetString("accounting-console-hint-own")
+            : account.BonusDepartment is { } bonusDepartment
+                ? Loc.GetString("accounting-console-hint-bonus", ("department", bonusDepartment), ("limit", account.BonusLimit))
+                : Loc.GetString("accounting-console-hint-no-bonus"));
+
+        UpdateHelper(account);
+
+        FreezeSection.Visible = _state.FullAccess;
         FreezeButton.Visible = !account.Frozen;
         UnfreezeButton.Visible = account.Frozen;
         // Setting Disabled cancels a pending confirmation, and states come with every change of any account.
@@ -278,6 +336,28 @@ public sealed partial class AccountingConsoleWindow : FancyWindow
         {
             HistoryContainer.AddChild(PersonalBankHistoryRow.Create(entry));
         }
+    }
+
+    /// <summary>
+    /// A request to help a department waits for an answer; a helper can be let go.
+    /// </summary>
+    private void UpdateHelper(AccountingConsoleAccount account)
+    {
+        HelperSection.Visible = account.HelperRequest != null || account.HelperDepartment != null;
+        if (!HelperSection.Visible)
+            return;
+
+        var text = account.HelperRequest is { } request
+            ? Loc.GetString("accounting-console-helper-request", ("department", request))
+            : Loc.GetString("accounting-console-helper-current", ("department", account.HelperDepartment ?? string.Empty));
+        SetHint(HelperLabel, text);
+
+        HelperAcceptButton.Visible = account.HelperRequest != null;
+        HelperAcceptButton.Disabled = !account.CanManageHelper || account.Own;
+        HelperEndButton.Text = Loc.GetString(account.HelperRequest != null
+            ? "accounting-console-helper-reject"
+            : "accounting-console-helper-end");
+        HelperEndButton.Disabled = !account.CanManageHelper || account.Own;
     }
 
     private void PickMultiplier(int index)

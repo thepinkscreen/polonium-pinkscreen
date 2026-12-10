@@ -1,0 +1,28 @@
+nanobank-tab-contracts = Zlecenia
+nanobank-contracts-hint = Wystaw płatne zadanie dla załogi. Nagroda od razu schodzi z twojego konta i trafia do wykonawcy, kiedy potwierdzisz wykonanie. Minimalna nagroda to {$min} spesos, opłata za wystawienie {$fee}%. Spory rozstrzyga Kierownik Personelu.
+nanobank-contract-title-placeholder = Co trzeba zrobić
+nanobank-contract-description-placeholder = Szczegóły (opcjonalnie)
+nanobank-contract-reward-placeholder = Nagroda
+nanobank-contract-post-button = Wystaw
+nanobank-contract-post-button-cost = Wystaw za {$cost} spesos
+nanobank-contracts-empty = Na tablicy nie ma zleceń.
+nanobank-contract-status-open = Wystawia: {$poster} · wolne
+nanobank-contract-status-taken = Wystawia: {$poster} · wykonuje: {$taker}
+nanobank-contract-cancel = Wycofaj
+nanobank-contract-confirm = Potwierdź i zapłać
+nanobank-contract-take = Przyjmuję
+nanobank-contract-abandon = Rezygnuję
+nanobank-contract-pay-taker = Zapłać wykonawcy
+nanobank-contract-refund-poster = Zwróć zleceniodawcy
+nanobank-popup-contract-posted = Wystawiono zlecenie.
+
+nanobank-history-contract-posted = Wystawione zlecenie: {$counterparty}
+nanobank-history-contract-refunded = Zwrot nagrody za zlecenie: {$counterparty}
+nanobank-history-contract-reward = Wykonane zlecenie: {$counterparty}
+
+contract-board-error-no-title = Wpisz, co trzeba zrobić.
+contract-board-error-too-long = Zlecenie jest za długie.
+contract-board-error-min-reward = Nagroda jest za niska.
+contract-board-error-too-many = Masz za dużo niezakończonych zleceń.
+contract-board-error-gone = Tego zlecenia nie ma już na tablicy.
+contract-board-error-not-allowed = Nie możesz tego zrobić z tym zleceniem.

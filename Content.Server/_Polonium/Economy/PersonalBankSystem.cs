@@ -72,6 +72,7 @@ public sealed partial class PersonalBankSystem : EntitySystem
         Subs.CVar(_cfg, CCVars.EconomySalaryMultiplier, value => _salaryMultiplier = value, true);
         Subs.CVar(_cfg, CCVars.EconomyPinLockout, value => _pinLockout = TimeSpan.FromMinutes(value), true);
 
+        InitializeDepartments();
         LoadSalaries();
     }
 
@@ -686,6 +687,10 @@ public sealed partial class PersonalBankSystem : EntitySystem
             PersonalBankResult.FixedSalary => "nanobank-error-fixed-salary",
             PersonalBankResult.AdvanceOutstanding => "nanobank-error-advance-outstanding",
             PersonalBankResult.DepartmentShort => "nanobank-error-department-short",
+            PersonalBankResult.BonusLimit => "nanobank-error-bonus-limit",
+            PersonalBankResult.NotInDepartment => "nanobank-error-not-in-department",
+            PersonalBankResult.NotHelperJob => "nanobank-error-not-helper-job",
+            PersonalBankResult.AlreadyHelper => "nanobank-error-already-helper",
             _ => "nanobank-error-unknown",
         };
     }
@@ -750,6 +755,26 @@ public enum PersonalBankResult : byte
     /// The department has too little money for the advance.
     /// </summary>
     DepartmentShort,
+
+    /// <summary>
+    /// The department already paid as much in bonuses as it may in this pay cycle.
+    /// </summary>
+    BonusLimit,
+
+    /// <summary>
+    /// The account doesn't belong to the department, or nothing waits for the department's answer.
+    /// </summary>
+    NotInDepartment,
+
+    /// <summary>
+    /// The owner's job can't sign up as a department helper.
+    /// </summary>
+    NotHelperJob,
+
+    /// <summary>
+    /// The owner already helps a department.
+    /// </summary>
+    AlreadyHelper,
 }
 
 /// <summary>

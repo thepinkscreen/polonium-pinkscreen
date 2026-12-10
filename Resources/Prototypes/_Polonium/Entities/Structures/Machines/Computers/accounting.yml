@@ -14,8 +14,14 @@
       whitelist:
         components:
         - IdCard
+    departmentAccess:
+      ChiefEngineer: Engineering
+      ChiefMedicalOfficer: Medical
+      HeadOfSecurity: Security
+      ResearchDirector: Science
+      Quartermaster: Cargo
   - type: AccessReader
-    access: [["HeadOfPersonnel"]]
+    access: [["HeadOfPersonnel"], ["ChiefEngineer"], ["ChiefMedicalOfficer"], ["HeadOfSecurity"], ["ResearchDirector"], ["Quartermaster"]]
   - type: ActivatableUI
     key: enum.AccountingConsoleUiKey.Key
   - type: UserInterface

@@ -1,7 +1,7 @@
 <controls:FancyWindow xmlns="https://spacestation14.io"
                       xmlns:controls="clr-namespace:Content.Client.UserInterface.Controls"
                       Title="{Loc 'accounting-console-window-title'}"
-                      MinSize="800 540">
+                      MinSize="800 660">
     <BoxContainer Orientation="Vertical" Margin="10" SeparationOverride="8">
         <!-- Without a card with access, the whole window asks for one. -->
         <BoxContainer Name="WelcomePanel" Orientation="Vertical" VerticalExpand="True" HorizontalExpand="True"
@@ -22,7 +22,10 @@
                     <SpriteView Name="CardIcon" SetSize="32 32" OverrideDirection="South" VerticalAlignment="Center"/>
                     <BoxContainer Orientation="Vertical" HorizontalExpand="True" VerticalAlignment="Center">
                         <Label Name="CardLabel" StyleClasses="LabelHeading" ClipText="True"/>
-                        <Label Text="{Loc 'accounting-console-access-granted'}" StyleClasses="positive"/>
+                        <BoxContainer Orientation="Horizontal" SeparationOverride="6">
+                            <Label Text="{Loc 'accounting-console-access-granted'}" StyleClasses="positive"/>
+                            <Label Name="ScopeLabel" StyleClasses="LabelSubText" HorizontalExpand="True" ClipText="True"/>
+                        </BoxContainer>
                     </BoxContainer>
                     <Button Name="EjectButton" Text="{Loc 'accounting-console-eject-button'}" VerticalAlignment="Center"/>
                 </BoxContainer>
@@ -99,14 +102,36 @@
                         </BoxContainer>
                         <RichTextLabel Name="AdvanceHintLabel"/>
 
-                        <Label Text="{Loc 'accounting-console-section-freeze'}" StyleClasses="LabelHeading" Margin="0 4 0 0"/>
+                        <Label Text="{Loc 'accounting-console-section-bonus'}" StyleClasses="LabelHeading" Margin="0 4 0 0"/>
                         <controls:Separator StyleClasses="LowDivider"/>
                         <BoxContainer Orientation="Horizontal" SeparationOverride="6">
-                            <controls:ConfirmButton Name="FreezeButton" Text="{Loc 'accounting-console-freeze-button'}"
-                                                    ConfirmationText="{Loc 'accounting-console-freeze-confirm'}" StyleClasses="negative"/>
-                            <Button Name="UnfreezeButton" Text="{Loc 'accounting-console-unfreeze-button'}" StyleClasses="positive"/>
+                            <LineEdit Name="BonusEdit" PlaceHolder="{Loc 'accounting-console-bonus-placeholder'}" HorizontalExpand="True"/>
+                            <Button Name="BonusButton" Text="{Loc 'accounting-console-bonus-button'}"/>
                         </BoxContainer>
-                        <RichTextLabel Name="FreezeHintLabel"/>
+                        <RichTextLabel Name="BonusHintLabel"/>
+
+                        <!-- Only for someone who helps a department or asked to. -->
+                        <BoxContainer Name="HelperSection" Orientation="Vertical" SeparationOverride="6">
+                            <Label Text="{Loc 'accounting-console-section-helper'}" StyleClasses="LabelHeading" Margin="0 4 0 0"/>
+                            <controls:Separator StyleClasses="LowDivider"/>
+                            <RichTextLabel Name="HelperLabel"/>
+                            <BoxContainer Orientation="Horizontal" SeparationOverride="6">
+                                <Button Name="HelperAcceptButton" Text="{Loc 'accounting-console-helper-accept'}" StyleClasses="positive"/>
+                                <Button Name="HelperEndButton" StyleClasses="negative"/>
+                            </BoxContainer>
+                        </BoxContainer>
+
+                        <!-- Only with full access: department heads can't freeze accounts. -->
+                        <BoxContainer Name="FreezeSection" Orientation="Vertical" SeparationOverride="6">
+                            <Label Text="{Loc 'accounting-console-section-freeze'}" StyleClasses="LabelHeading" Margin="0 4 0 0"/>
+                            <controls:Separator StyleClasses="LowDivider"/>
+                            <BoxContainer Orientation="Horizontal" SeparationOverride="6">
+                                <controls:ConfirmButton Name="FreezeButton" Text="{Loc 'accounting-console-freeze-button'}"
+                                                        ConfirmationText="{Loc 'accounting-console-freeze-confirm'}" StyleClasses="negative"/>
+                                <Button Name="UnfreezeButton" Text="{Loc 'accounting-console-unfreeze-button'}" StyleClasses="positive"/>
+                            </BoxContainer>
+                            <RichTextLabel Name="FreezeHintLabel"/>
+                        </BoxContainer>
 
                         <Label Text="{Loc 'accounting-console-history-header'}" StyleClasses="LabelHeading" Margin="0 4 0 0"/>
                         <controls:Separator StyleClasses="LowDivider"/>

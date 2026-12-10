@@ -21,6 +21,8 @@ public sealed partial class AccountingConsoleBoundUserInterface(EntityUid owner,
         _window.OnSetMultiplier += (account, multiplier) => SendMessage(new AccountingConsoleSetMultiplierMessage(account, multiplier));
         _window.OnSetFrozen += (account, frozen) => SendMessage(new AccountingConsoleSetFrozenMessage(account, frozen));
         _window.OnAdvance += (account, amount) => SendMessage(new AccountingConsoleAdvanceMessage(account, amount));
+        _window.OnBonus += (account, amount) => SendMessage(new AccountingConsoleBonusMessage(account, amount));
+        _window.OnHelper += (account, accept) => SendMessage(new AccountingConsoleHelperMessage(account, accept));
     }
 
     protected override void UpdateState(BoundUserInterfaceState state)

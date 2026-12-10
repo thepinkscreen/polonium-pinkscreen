@@ -43,6 +43,37 @@ public sealed class AccountingConsoleAccount
     /// Opened by the ID card in the console, so the card holder can't change it.
     /// </summary>
     public bool Own;
+
+    /// <summary>
+    /// The department paying the salary is managed by the card in the console, so the salary and advances
+    /// can be changed here.
+    /// </summary>
+    public bool CanManageSalary;
+
+    /// <summary>
+    /// Name of the department that would pay a bonus from this console, or null if none can.
+    /// </summary>
+    public string? BonusDepartment;
+
+    /// <summary>
+    /// How much that department can still pay in bonuses in this pay cycle.
+    /// </summary>
+    public int BonusLimit;
+
+    /// <summary>
+    /// Name of the department the owner helps out, or null.
+    /// </summary>
+    public string? HelperDepartment;
+
+    /// <summary>
+    /// Name of the department the owner asked to help, or null.
+    /// </summary>
+    public string? HelperRequest;
+
+    /// <summary>
+    /// The card in the console manages the department of the helper or of the request, so it can answer it.
+    /// </summary>
+    public bool CanManageHelper;
 }
 
 [Serializable, NetSerializable]
@@ -89,6 +120,16 @@ public sealed class AccountingConsoleUiState(bool authorized, string? cardName) 
     public float MinMultiplier;
     public float MaxMultiplier;
     public float MultiplierStep;
+
+    /// <summary>
+    /// The card manages every account, not only one department, so it can also freeze accounts.
+    /// </summary>
+    public bool FullAccess;
+
+    /// <summary>
+    /// Departments the card manages, as shown in the header. Empty with full access.
+    /// </summary>
+    public string Departments = string.Empty;
 }
 
 [Serializable, NetSerializable]
@@ -116,4 +157,24 @@ public sealed class AccountingConsoleAdvanceMessage(int account, int amount) : B
 {
     public readonly int Account = account;
     public readonly int Amount = amount;
+}
+
+/// <summary>
+/// Pays a one-off bonus from the department's money.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class AccountingConsoleBonusMessage(int account, int amount) : BoundUserInterfaceMessage
+{
+    public readonly int Account = account;
+    public readonly int Amount = amount;
+}
+
+/// <summary>
+/// Accepts a request to help the department, or turns it down or ends the helper's time there.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class AccountingConsoleHelperMessage(int account, bool accept) : BoundUserInterfaceMessage
+{
+    public readonly int Account = account;
+    public readonly bool Accept = accept;
 }
