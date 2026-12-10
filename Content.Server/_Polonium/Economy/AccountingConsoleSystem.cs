@@ -4,6 +4,7 @@ using Content.Shared._Polonium.Economy;
 using Content.Server.Popups;
 using Content.Server.Power.EntitySystems;
 using Content.Shared.Access.Systems;
+using Content.Shared.Cargo.Components;
 using Content.Shared.Cargo.Prototypes;
 using Content.Shared.Power;
 using Content.Shared.Station.Systems;
@@ -50,6 +51,7 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
         SubscribeLocalEvent<AccountingConsoleComponent, AccountingConsoleBonusMessage>(OnBonus);
         SubscribeLocalEvent<AccountingConsoleComponent, AccountingConsoleHelperMessage>(OnHelper);
         SubscribeLocalEvent<PersonalBankAccountsChangedEvent>(OnAccountsChanged);
+        SubscribeLocalEvent<BankBalanceUpdatedEvent>(OnDepartmentBalanceChanged);
     }
 
     private void OnUiOpened(Entity<AccountingConsoleComponent> ent, ref BoundUIOpenedEvent args)
@@ -112,6 +114,20 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
         while (query.MoveNext(out var uid, out var console))
         {
             if (_ui.IsUiOpen(uid, AccountingConsoleUiKey.Key))
+                UpdateUi((uid, console), null);
+        }
+    }
+
+    /// <summary>
+    /// The bonus limit follows the department's balance, so open consoles of the station show the new one.
+    /// </summary>
+    private void OnDepartmentBalanceChanged(ref BankBalanceUpdatedEvent args)
+    {
+        var query = EntityQueryEnumerator<AccountingConsoleComponent>();
+        while (query.MoveNext(out var uid, out var console))
+        {
+            if (_ui.IsUiOpen(uid, AccountingConsoleUiKey.Key)
+                && (console.AdminSignature != null || _station.GetOwningStation(uid) == args.Station))
                 UpdateUi((uid, console), null);
         }
     }

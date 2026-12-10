@@ -21,18 +21,33 @@ public sealed partial class PersonalBankSystem
         Subs.CVar(_cfg, CCVars.EconomyBonusLimit, value => _bonusLimit = Math.Clamp(value, 0f, 1f), true);
     }
 
+    // Separate fields, because tests validate the ids only in static fields, not inside the dictionary.
+    // They come before the dictionary, which reads them when it is built.
+    private static readonly ProtoId<CargoAccountPrototype> CargoAccount = "Cargo";
+    private static readonly ProtoId<CargoAccountPrototype> EngineeringAccount = "Engineering";
+    private static readonly ProtoId<CargoAccountPrototype> MedicalAccount = "Medical";
+    private static readonly ProtoId<CargoAccountPrototype> ScienceAccount = "Science";
+    private static readonly ProtoId<CargoAccountPrototype> SecurityAccount = "Security";
+    private static readonly ProtoId<CargoAccountPrototype> ServiceAccount = "Service";
+    private static readonly ProtoId<DepartmentPrototype> CargoDepartment = "Cargo";
+    private static readonly ProtoId<DepartmentPrototype> EngineeringDepartment = "Engineering";
+    private static readonly ProtoId<DepartmentPrototype> MedicalDepartment = "Medical";
+    private static readonly ProtoId<DepartmentPrototype> ScienceDepartment = "Science";
+    private static readonly ProtoId<DepartmentPrototype> SecurityDepartment = "Security";
+    private static readonly ProtoId<DepartmentPrototype> CivilianDepartment = "Civilian";
+
     /// <summary>
     /// Department accounts and the departments they belong to, for showing their names. Helpers can sign up
     /// to each of them.
     /// </summary>
     private static readonly Dictionary<ProtoId<CargoAccountPrototype>, ProtoId<DepartmentPrototype>> Departments = new()
     {
-        ["Cargo"] = "Cargo",
-        ["Engineering"] = "Engineering",
-        ["Medical"] = "Medical",
-        ["Science"] = "Science",
-        ["Security"] = "Security",
-        ["Service"] = "Civilian",
+        [CargoAccount] = CargoDepartment,
+        [EngineeringAccount] = EngineeringDepartment,
+        [MedicalAccount] = MedicalDepartment,
+        [ScienceAccount] = ScienceDepartment,
+        [SecurityAccount] = SecurityDepartment,
+        [ServiceAccount] = CivilianDepartment,
     };
 
     /// <summary>
@@ -75,7 +90,8 @@ public sealed partial class PersonalBankSystem
 
         // Counting what was paid keeps the limit the same however the bonuses are split.
         var paid = station.Comp.BonusesPaid.GetValueOrDefault(department);
-        var limit = (int) Math.Floor(_bonusLimit * (Math.Max(0, balance) + paid)) - paid;
+        // Decimal, because a float fraction such as 0.7 would floor one speso short.
+        var limit = (int) Math.Floor((decimal) _bonusLimit * (Math.Max(0, balance) + paid)) - paid;
         return Math.Clamp(limit, 0, Math.Max(0, balance));
     }
 
@@ -91,6 +107,10 @@ public sealed partial class PersonalBankSystem
         string changedBy,
         EntityUid user)
     {
+        // A helper who got another job since no longer counts, or two departments could pay one person.
+        if (account.HelperDepartment != null && !CanBeHelper(station, account))
+            ClearHelper(station, account);
+
         if (GetDepartment(account) != department && account.HelperDepartment != department)
             return PersonalBankResult.NotInDepartment;
 
@@ -129,6 +149,30 @@ public sealed partial class PersonalBankSystem
     }
 
     /// <summary>
+    /// Ends helping and drops requests of everyone on the station whose job no longer allows it, e.g. a passenger
+    /// who was hired since. Runs at the start of each pay cycle.
+    /// </summary>
+    public void ClearStaleHelpers(Entity<PersonalBankComponent> station)
+    {
+        foreach (var account in station.Comp.Accounts.Values)
+        {
+            if ((account.HelperDepartment != null || account.HelperRequest != null) && !CanBeHelper(station, account))
+                ClearHelper(station, account);
+        }
+    }
+
+    private void ClearHelper(Entity<PersonalBankComponent> station, PersonalBankAccount account)
+    {
+        account.HelperRequest = null;
+        _changedAccounts.Add(account.Number);
+        if (account.HelperDepartment is not { } department)
+            return;
+
+        account.HelperDepartment = null;
+        AddHistory(station, account, PersonalBankTransactionKind.HelperLeft, 0, DepartmentName(department));
+    }
+
+    /// <summary>
     /// Asks the department's head to take the owner on as a helper. Replaces an earlier request.
     /// </summary>
     public PersonalBankResult TryRequestHelper(Entity<PersonalBankComponent> station,
@@ -142,8 +186,8 @@ public sealed partial class PersonalBankSystem
         if (account.HelperDepartment != null)
             return PersonalBankResult.AlreadyHelper;
 
-        // The client picks from GetDepartments, so anything else is a forged message.
-        if (!Departments.ContainsKey(department))
+        // The client picks from GetDepartments, so anything else is a forged message. Ids from the network can be null.
+        if (department.Id == null || !Departments.ContainsKey(department))
             return PersonalBankResult.NotInDepartment;
 
         account.HelperRequest = department;
@@ -169,8 +213,7 @@ public sealed partial class PersonalBankSystem
         // The owner asked as a passenger but may have got another job since.
         if (!CanBeHelper(station, account))
         {
-            account.HelperRequest = null;
-            _changedAccounts.Add(account.Number);
+            ClearHelper(station, account);
             return PersonalBankResult.NotHelperJob;
         }
 

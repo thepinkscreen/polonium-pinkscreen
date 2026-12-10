@@ -100,8 +100,9 @@ public sealed partial class NanoBankCartridgeSystem : EntitySystem
 
             case NanoBankHelperRequestMessage helper:
                 result = _bank.TryRequestHelper(station.Value, account, helper.Department, user);
+                // The name only after the request passed, because the department may be forged.
                 Report(component, result, loader, user, "nanobank-popup-helper-requested",
-                    ("department", _bank.DepartmentName(helper.Department)));
+                    ("department", result == PersonalBankResult.Success ? _bank.DepartmentName(helper.Department) : string.Empty));
                 break;
 
             case NanoBankHelperEndMessage:
