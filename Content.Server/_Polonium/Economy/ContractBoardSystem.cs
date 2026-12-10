@@ -47,7 +47,7 @@ public sealed partial class ContractBoardSystem : EntitySystem
     /// </summary>
     public int GetFee(int reward)
     {
-        return (int) Math.Ceiling(reward * (double) _fee);
+        return BankContracts.GetFee(reward, _fee);
     }
 
     /// <summary>

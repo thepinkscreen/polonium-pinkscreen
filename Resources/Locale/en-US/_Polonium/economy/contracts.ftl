@@ -1,5 +1,5 @@
 nanobank-tab-contracts = Contracts
-nanobank-contracts-hint = Post a paid task for the crew. The reward leaves your account at once and goes to whoever does the job when you confirm it. Minimum reward {$min} spesos, posting fee {$fee}%. The Head of Personnel settles disputes.
+nanobank-contracts-hint = Paid tasks for the crew. The reward leaves your account at once and goes to whoever does the job when you confirm it. Minimum {$min} spesos, fee {$fee}%.
 nanobank-contract-title-placeholder = What needs doing
 nanobank-contract-description-placeholder = Details (optional)
 nanobank-contract-reward-placeholder = Reward

@@ -135,11 +135,12 @@
                     <RichTextLabel Name="ContractsHintLabel"/>
                     <controls:BlankietLineEdit Name="ContractTitleEdit" PlaceHolder="{Loc 'nanobank-contract-title-placeholder'}"
                                                StyleClasses="BlankietField BlankietBankField" HorizontalExpand="True"/>
-                    <controls:BlankietLineEdit Name="ContractDescriptionEdit" PlaceHolder="{Loc 'nanobank-contract-description-placeholder'}"
-                                               StyleClasses="BlankietField BlankietBankField" HorizontalExpand="True"/>
+                    <!-- One row for the rest, so the PDA keeps room for the list. -->
                     <BoxContainer Orientation="Horizontal" HorizontalExpand="True" SeparationOverride="8">
-                        <controls:BlankietLineEdit Name="ContractRewardEdit" PlaceHolder="{Loc 'nanobank-contract-reward-placeholder'}"
+                        <controls:BlankietLineEdit Name="ContractDescriptionEdit" PlaceHolder="{Loc 'nanobank-contract-description-placeholder'}"
                                                    StyleClasses="BlankietField BlankietBankField" HorizontalExpand="True"/>
+                        <controls:BlankietLineEdit Name="ContractRewardEdit" PlaceHolder="{Loc 'nanobank-contract-reward-placeholder'}"
+                                                   StyleClasses="BlankietField BlankietBankField" MinWidth="80"/>
                         <Button Name="ContractPostButton" StyleClasses="BlankietButtonBank"/>
                     </BoxContainer>
                     <PanelContainer StyleClasses="BlankietBankRule"/>

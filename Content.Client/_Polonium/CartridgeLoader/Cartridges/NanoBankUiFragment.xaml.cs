@@ -80,6 +80,11 @@ public sealed partial class NanoBankUiFragment : BoxContainer
     /// </summary>
     private int? _contractsBeforePost;
 
+    /// <summary>
+    /// Number of contracts on the board in the last state.
+    /// </summary>
+    private int _contractCount;
+
     public NanoBankUiFragment()
     {
         RobustXamlLoader.Load(this);
@@ -127,7 +132,7 @@ public sealed partial class NanoBankUiFragment : BoxContainer
             if (!int.TryParse(ContractRewardEdit.Text, out var reward))
                 return;
 
-            _contractsBeforePost = ContractsContainer.ChildCount;
+            _contractsBeforePost = _contractCount;
             OnContractPost?.Invoke(ContractTitleEdit.Text, ContractDescriptionEdit.Text, reward);
         };
 
@@ -380,6 +385,7 @@ public sealed partial class NanoBankUiFragment : BoxContainer
                 _contractsBeforePost = null;
         }
 
+        _contractCount = state.Contracts.Count;
         UpdateContractForm();
 
         ContractsContainer.RemoveAllChildren();
@@ -404,7 +410,7 @@ public sealed partial class NanoBankUiFragment : BoxContainer
     private void UpdateContractForm()
     {
         var hasReward = int.TryParse(ContractRewardEdit.Text, out var reward);
-        var fee = hasReward ? (int) Math.Ceiling(reward * (double) _contractFee) : 0;
+        var fee = hasReward ? BankContracts.GetFee(reward, _contractFee) : 0;
         ContractPostButton.Text = hasReward
             ? Loc.GetString("nanobank-contract-post-button-cost", ("cost", (long) reward + fee))
             : Loc.GetString("nanobank-contract-post-button");

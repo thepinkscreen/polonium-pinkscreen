@@ -269,7 +269,7 @@ public sealed partial class AccountingConsoleWindow : FancyWindow
     {
         var account = Selected();
         NoSelectionLabel.Visible = account == null;
-        DetailsPanel.Visible = account != null;
+        DetailsScroll.Visible = account != null;
         if (account == null || _state == null)
             return;
 

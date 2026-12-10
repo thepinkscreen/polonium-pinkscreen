@@ -1,5 +1,5 @@
 nanobank-tab-contracts = Zlecenia
-nanobank-contracts-hint = Wystaw płatne zadanie dla załogi. Nagroda od razu schodzi z twojego konta i trafia do wykonawcy, kiedy potwierdzisz wykonanie. Minimalna nagroda to {$min} spesos, opłata za wystawienie {$fee}%. Spory rozstrzyga Kierownik Personelu.
+nanobank-contracts-hint = Płatne zadania dla załogi. Nagroda od razu schodzi z konta i trafia do wykonawcy, gdy potwierdzisz wykonanie. Minimum {$min} spesos, opłata {$fee}%.
 nanobank-contract-title-placeholder = Co trzeba zrobić
 nanobank-contract-description-placeholder = Szczegóły (opcjonalnie)
 nanobank-contract-reward-placeholder = Nagroda
