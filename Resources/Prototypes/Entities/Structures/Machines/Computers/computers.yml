@@ -946,6 +946,7 @@
   - type: GuideHelp
     guides:
     - Cargo
+    - Economy # Polonium: department accounts
 
 # Request console variants.
 - type: entity

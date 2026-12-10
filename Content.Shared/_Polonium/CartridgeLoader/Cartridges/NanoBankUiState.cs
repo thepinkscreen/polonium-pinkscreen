@@ -222,8 +222,14 @@ public sealed class NanoBankContractPostMessage(string title, string description
 }
 
 [Serializable, NetSerializable]
-public sealed class NanoBankContractActionMessage(int contract, BankContractAction action) : CartridgeMessageEvent
+public sealed class NanoBankContractActionMessage(int contract, int revision, BankContractAction action) : CartridgeMessageEvent
 {
     public readonly int Contract = contract;
+
+    /// <summary>
+    /// Revision of the contract the PDA showed when the button was pressed.
+    /// </summary>
+    public readonly int Revision = revision;
+
     public readonly BankContractAction Action = action;
 }

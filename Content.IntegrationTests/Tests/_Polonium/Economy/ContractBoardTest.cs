@@ -54,30 +54,33 @@ public sealed class ContractBoardTest : GameTest
                 Assert.That(poster.Balance, Is.EqualTo(1000 - 100 - fee), "The reward and the fee leave the account.");
 
                 var contract = contracts.GetContracts(stationUid)[0];
-                Assert.That(contracts.TryAct(station, poster, contract.Id, BankContractAction.Take, false, user), Is.Not.Null,
+                Assert.That(contracts.TryAct(station, poster, contract.Id, contract.Revision, BankContractAction.Take, false, user), Is.Not.Null,
                     "The poster can't take their own contract.");
-                Assert.That(contracts.TryAct(station, poster, contract.Id, BankContractAction.Cancel, false, user), Is.Null);
+                Assert.That(contracts.TryAct(station, poster, contract.Id, contract.Revision, BankContractAction.Cancel, false, user), Is.Null);
                 Assert.That(poster.Balance, Is.EqualTo(1000 - fee), "Withdrawing returns the reward but not the fee.");
                 Assert.That(contracts.GetContracts(stationUid), Is.Empty);
 
                 Assert.That(contracts.TryPost(station, poster, "Napraw okno", "", 200, user), Is.Null);
                 contract = contracts.GetContracts(stationUid)[0];
-                Assert.That(contracts.TryAct(station, taker, contract.Id, BankContractAction.Take, false, user), Is.Null);
-                Assert.That(contracts.TryAct(station, poster, contract.Id, BankContractAction.Cancel, false, user), Is.Not.Null,
+                var seenOpen = contract.Revision;
+                Assert.That(contracts.TryAct(station, taker, contract.Id, contract.Revision, BankContractAction.Take, false, user), Is.Null);
+                Assert.That(contracts.TryAct(station, poster, contract.Id, seenOpen, BankContractAction.Confirm, false, user), Is.Not.Null,
+                    "Confirming refuses a contract that changed since the poster's PDA showed it.");
+                Assert.That(contracts.TryAct(station, poster, contract.Id, contract.Revision, BankContractAction.Cancel, false, user), Is.Not.Null,
                     "A taken contract can't be withdrawn.");
-                Assert.That(contracts.TryAct(station, taker, contract.Id, BankContractAction.Confirm, false, user), Is.Not.Null,
+                Assert.That(contracts.TryAct(station, taker, contract.Id, contract.Revision, BankContractAction.Confirm, false, user), Is.Not.Null,
                     "Only the poster confirms.");
-                Assert.That(contracts.TryAct(station, poster, contract.Id, BankContractAction.Confirm, false, user), Is.Null);
+                Assert.That(contracts.TryAct(station, poster, contract.Id, contract.Revision, BankContractAction.Confirm, false, user), Is.Null);
                 Assert.That(taker.Balance, Is.EqualTo(takerStart + 200), "The reward goes to whoever took the contract.");
 
                 Assert.That(contracts.TryPost(station, poster, "Sporne", "", 50, user), Is.Null);
                 contract = contracts.GetContracts(stationUid)[0];
-                Assert.That(contracts.TryAct(station, taker, contract.Id, BankContractAction.Take, false, user), Is.Null);
-                Assert.That(contracts.TryAct(station, arbiter, contract.Id, BankContractAction.PayTaker, false, user), Is.Not.Null,
+                Assert.That(contracts.TryAct(station, taker, contract.Id, contract.Revision, BankContractAction.Take, false, user), Is.Null);
+                Assert.That(contracts.TryAct(station, arbiter, contract.Id, contract.Revision, BankContractAction.PayTaker, false, user), Is.Not.Null,
                     "Only an arbiter settles disputes.");
-                Assert.That(contracts.TryAct(station, taker, contract.Id, BankContractAction.PayTaker, true, user), Is.Not.Null,
+                Assert.That(contracts.TryAct(station, taker, contract.Id, contract.Revision, BankContractAction.PayTaker, true, user), Is.Not.Null,
                     "An arbiter can't settle their own contract.");
-                Assert.That(contracts.TryAct(station, arbiter, contract.Id, BankContractAction.PayTaker, true, user), Is.Null);
+                Assert.That(contracts.TryAct(station, arbiter, contract.Id, contract.Revision, BankContractAction.PayTaker, true, user), Is.Null);
                 Assert.That(taker.Balance, Is.EqualTo(takerStart + 250));
             });
         });

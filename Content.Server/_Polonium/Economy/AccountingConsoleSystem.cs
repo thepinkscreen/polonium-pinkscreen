@@ -5,6 +5,7 @@ using Content.Server.Popups;
 using Content.Server.Power.EntitySystems;
 using Content.Shared.Access.Systems;
 using Content.Shared.Cargo.Prototypes;
+using Content.Shared.Power;
 using Content.Shared.Station.Systems;
 using Content.Shared.UserInterface;
 using Content.Shared.Verbs;
@@ -39,6 +40,7 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
 
         SubscribeLocalEvent<AccountingConsoleComponent, BoundUIOpenedEvent>(OnUiOpened);
         SubscribeLocalEvent<AccountingConsoleComponent, GetVerbsEvent<AlternativeVerb>>(OnGetVerbs);
+        SubscribeLocalEvent<AccountingConsoleComponent, PowerChangedEvent>(OnPowerChanged);
         SubscribeLocalEvent<AccountingConsoleComponent, EntInsertedIntoContainerMessage>(OnCardChanged);
         SubscribeLocalEvent<AccountingConsoleComponent, EntRemovedFromContainerMessage>(OnCardChanged);
         SubscribeLocalEvent<AccountingConsoleComponent, AccountingConsoleSelectMessage>(OnSelect);
@@ -86,6 +88,16 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
         }
 
         _ui.OpenUi(ent.Owner, AccountingConsoleUiKey.Key, user);
+    }
+
+    /// <summary>
+    /// Closes the accounts when the console loses power. The console's own screen is closed by
+    /// <c>ActivatableUIRequiresPower</c>, which doesn't know about the accounts opened through the verb.
+    /// </summary>
+    private void OnPowerChanged(Entity<AccountingConsoleComponent> ent, ref PowerChangedEvent args)
+    {
+        if (!args.Powered)
+            _ui.CloseUi(ent.Owner, AccountingConsoleUiKey.Key);
     }
 
     private void OnCardChanged<T>(Entity<AccountingConsoleComponent> ent, ref T args) where T : ContainerModifiedMessage

@@ -86,6 +86,11 @@ public sealed class BankContractEntry
     public BankContractStatus Status;
 
     /// <summary>
+    /// Sent back with an action, so the server can refuse it when the contract changed in the meantime.
+    /// </summary>
+    public int Revision;
+
+    /// <summary>
     /// Posted from the account looking at it.
     /// </summary>
     public bool Mine;

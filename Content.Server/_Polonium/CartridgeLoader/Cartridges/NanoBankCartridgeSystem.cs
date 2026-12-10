@@ -117,7 +117,7 @@ public sealed partial class NanoBankCartridgeSystem : EntitySystem
                 break;
 
             case NanoBankContractActionMessage contract:
-                component.Error = _contracts.TryAct(station.Value, account, contract.Contract, contract.Action, IsArbiter(ent, loader), user);
+                component.Error = _contracts.TryAct(station.Value, account, contract.Contract, contract.Revision, contract.Action, IsArbiter(ent, loader), user);
                 break;
         }
 
@@ -410,6 +410,7 @@ public sealed partial class NanoBankCartridgeSystem : EntitySystem
                 PosterName = contract.PosterName,
                 TakerName = contract.TakerName,
                 Status = contract.Status,
+                Revision = contract.Revision,
                 Mine = contract.PosterAccount == account.Number,
                 TakenByMe = contract.TakerAccount == account.Number,
             });

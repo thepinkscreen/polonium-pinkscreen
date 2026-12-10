@@ -25,4 +25,5 @@ contract-board-error-too-long = Zlecenie jest za długie.
 contract-board-error-min-reward = Nagroda jest za niska.
 contract-board-error-too-many = Masz za dużo niezakończonych zleceń.
 contract-board-error-gone = Tego zlecenia nie ma już na tablicy.
+contract-board-error-changed = Zlecenie zmieniło się w międzyczasie. Sprawdź, kto je teraz ma.
 contract-board-error-not-allowed = Nie możesz tego zrobić z tym zleceniem.

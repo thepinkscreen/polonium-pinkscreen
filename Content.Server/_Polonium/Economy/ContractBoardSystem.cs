@@ -38,7 +38,7 @@ public sealed partial class ContractBoardSystem : EntitySystem
         base.Initialize();
 
         Subs.CVar(_cfg, CCVars.EconomyContractMinReward, value => _minReward = Math.Max(1, value), true);
-        Subs.CVar(_cfg, CCVars.EconomyContractFee, value => _fee = Math.Max(0f, value), true);
+        Subs.CVar(_cfg, CCVars.EconomyContractFee, value => _fee = Math.Clamp(value, 0f, 1f), true);
         Subs.CVar(_cfg, CCVars.EconomyContractMaxOpen, value => _maxOpen = Math.Max(1, value), true);
     }
 
@@ -121,17 +121,23 @@ public sealed partial class ContractBoardSystem : EntitySystem
     /// <summary>
     /// Does something with a contract on behalf of the account.
     /// </summary>
+    /// <param name="revision">Revision of the contract the PDA showed. A different one means it changed since.</param>
     /// <param name="arbiter">The ID card can settle disputes.</param>
     /// <returns>Why it failed, or null if it worked.</returns>
     public LocId? TryAct(Entity<PersonalBankComponent> station,
         PersonalBankAccount account,
         int id,
+        int revision,
         BankContractAction action,
         bool arbiter,
         EntityUid user)
     {
         if (!TryGetContract(station, id, out var board, out var contract))
             return "contract-board-error-gone";
+
+        // Someone took or gave it up after the PDA showed it, e.g. confirming would pay a different taker.
+        if (contract.Revision != revision)
+            return "contract-board-error-changed";
 
         var mine = contract.PosterAccount == account.Number;
         var takenByMe = contract.TakerAccount == account.Number;
@@ -147,6 +153,7 @@ public sealed partial class ContractBoardSystem : EntitySystem
                 contract.Status = BankContractStatus.Taken;
                 contract.TakerAccount = account.Number;
                 contract.TakerName = account.OwnerName;
+                contract.Revision++;
                 Log(user, contract, $"took it with account {account.Number} ({account.OwnerName})");
                 Changed(station);
                 return null;
@@ -155,6 +162,7 @@ public sealed partial class ContractBoardSystem : EntitySystem
                 contract.Status = BankContractStatus.Open;
                 contract.TakerAccount = null;
                 contract.TakerName = null;
+                contract.Revision++;
                 Log(user, contract, "gave it up");
                 Changed(station);
                 return null;

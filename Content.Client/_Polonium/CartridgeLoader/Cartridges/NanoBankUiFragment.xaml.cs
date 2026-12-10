@@ -30,7 +30,7 @@ public sealed partial class NanoBankUiFragment : BoxContainer
     public event Action<ProtoId<CargoAccountPrototype>>? OnHelperRequest;
     public event Action? OnHelperEnd;
     public event Action<string, string, int>? OnContractPost;
-    public event Action<int, BankContractAction>? OnContractAction;
+    public event Action<int, int, BankContractAction>? OnContractAction;
 
     private enum Tab : byte
     {
@@ -75,15 +75,16 @@ public sealed partial class NanoBankUiFragment : BoxContainer
     private float _contractFee;
 
     /// <summary>
-    /// Number of contracts when the last one was posted, or null when no contract waits for an answer.
-    /// The form is cleared once the board has more.
+    /// Highest contract number on the board when the player pressed post, or null when no post waits for an answer.
+    /// Numbers only grow, so a contract of the player's with a higher one means the post went through and the form
+    /// can be cleared. Counting contracts instead fails when another one is finished at the same time.
     /// </summary>
-    private int? _contractsBeforePost;
+    private int? _lastIdBeforePost;
 
     /// <summary>
-    /// Number of contracts on the board in the last state.
+    /// Highest contract number in the last state.
     /// </summary>
-    private int _contractCount;
+    private int _lastContractId;
 
     public NanoBankUiFragment()
     {
@@ -132,7 +133,7 @@ public sealed partial class NanoBankUiFragment : BoxContainer
             if (!int.TryParse(ContractRewardEdit.Text, out var reward))
                 return;
 
-            _contractsBeforePost = _contractCount;
+            _lastIdBeforePost = _lastContractId;
             OnContractPost?.Invoke(ContractTitleEdit.Text, ContractDescriptionEdit.Text, reward);
         };
 
@@ -372,20 +373,24 @@ public sealed partial class NanoBankUiFragment : BoxContainer
             ("min", state.ContractMinReward),
             ("fee", (int) MathF.Round(state.ContractFee * 100)))));
 
-        if (_contractsBeforePost is { } before)
+        if (_lastIdBeforePost is { } before)
         {
-            if (state.Contracts.Count > before)
+            if (state.Contracts.Any(c => c.Mine && c.Id > before))
             {
                 ContractTitleEdit.Text = string.Empty;
                 ContractDescriptionEdit.Text = string.Empty;
                 ContractRewardEdit.Text = string.Empty;
-                _contractsBeforePost = null;
+                _lastIdBeforePost = null;
             }
             else if (state.Error != null)
-                _contractsBeforePost = null;
+                _lastIdBeforePost = null;
         }
 
-        _contractCount = state.Contracts.Count;
+        foreach (var contract in state.Contracts)
+        {
+            _lastContractId = Math.Max(_lastContractId, contract.Id);
+        }
+
         UpdateContractForm();
 
         ContractsContainer.RemoveAllChildren();
@@ -483,7 +488,8 @@ public sealed partial class NanoBankUiFragment : BoxContainer
             StyleClasses = { primary ? BlankietStyleClass.ButtonBank : BlankietStyleClass.ButtonSecondary },
         };
         var id = contract.Id;
-        button.OnPressed += _ => OnContractAction?.Invoke(id, action);
+        var revision = contract.Revision;
+        button.OnPressed += _ => OnContractAction?.Invoke(id, revision, action);
         buttons.AddChild(button);
     }
 

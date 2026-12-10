@@ -314,7 +314,7 @@ public sealed partial class AccountingConsoleWindow : FancyWindow
             : salaryHint);
 
         var canBonus = !account.Own && account.BonusDepartment != null;
-        BonusButton.Disabled = !canBonus || account.BonusLimit <= 0;
+        BonusButton.Disabled = !canBonus || account.Frozen || account.BonusLimit <= 0;
         BonusEdit.Editable = !BonusButton.Disabled;
         SetHint(BonusHintLabel, account.Own
             ? Loc.GetString("accounting-console-hint-own")

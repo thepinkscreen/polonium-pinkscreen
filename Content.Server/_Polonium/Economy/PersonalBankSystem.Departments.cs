@@ -94,6 +94,10 @@ public sealed partial class PersonalBankSystem
         if (GetDepartment(account) != department && account.HelperDepartment != department)
             return PersonalBankResult.NotInDepartment;
 
+        // Freezing stops every payment, and a head can't lift it.
+        if (account.Frozen)
+            return PersonalBankResult.Frozen;
+
         if (amount <= 0)
             return PersonalBankResult.InvalidAmount;
 
@@ -161,6 +165,14 @@ public sealed partial class PersonalBankSystem
     {
         if (account.HelperRequest is not { } department)
             return PersonalBankResult.NotInDepartment;
+
+        // The owner asked as a passenger but may have got another job since.
+        if (!CanBeHelper(station, account))
+        {
+            account.HelperRequest = null;
+            _changedAccounts.Add(account.Number);
+            return PersonalBankResult.NotHelperJob;
+        }
 
         account.HelperRequest = null;
         account.HelperDepartment = department;

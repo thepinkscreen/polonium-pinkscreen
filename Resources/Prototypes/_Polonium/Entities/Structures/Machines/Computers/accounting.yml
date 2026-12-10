@@ -21,6 +21,9 @@
       HeadOfSecurity: Security
       ResearchDirector: Science
       Quartermaster: Cargo
+  - type: GuideHelp
+    guides:
+    - Economy
 
 - type: entity
   parent: [ BaseComputerAiAccess, BaseAccountingConsole ]
@@ -41,9 +44,6 @@
     stateKeys: id_key
   - type: Computer
     board: AccountingComputerCircuitboard
-  - type: GuideHelp
-    guides:
-    - Economy
   - type: PointLight
     radius: 1.5
     energy: 4.0

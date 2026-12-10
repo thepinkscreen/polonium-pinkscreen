@@ -56,4 +56,11 @@ public sealed class BankContract
 
     [ViewVariables]
     public string? TakerName;
+
+    /// <summary>
+    /// Goes up whenever someone takes or gives up the contract. A PDA sends the revision it showed, so
+    /// confirming pays only the taker the poster saw.
+    /// </summary>
+    [ViewVariables]
+    public int Revision;
 }
