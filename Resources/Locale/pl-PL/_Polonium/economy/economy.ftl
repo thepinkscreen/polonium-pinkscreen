@@ -67,10 +67,9 @@ economy-round-end-richest = {"  "}{$place}. {$name} ({$job}): {$balance} spesos
 economy-round-end-unknown-job = nieznana praca
 
 accounting-console-window-title = Konsola księgowa
+accounting-console-tab-title = Księgowość
 accounting-console-id-slot = karta ID
 accounting-console-insert-card = Włóż kartę ID
-accounting-console-open-verb = Księgowość działu
-accounting-console-not-powered = Konsola nie ma zasilania.
 accounting-console-welcome-title = Konta załogi
 accounting-console-welcome-hint = Włóż kartę ID szefa działu albo Kierownika Personelu.
 accounting-console-no-access = Brak dostępu

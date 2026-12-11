@@ -1,5 +1,4 @@
 using Content.Shared._Polonium.Economy;
-using Content.Shared.Containers.ItemSlots;
 using JetBrains.Annotations;
 using Robust.Client.UserInterface;
 
@@ -16,13 +15,7 @@ public sealed partial class AccountingConsoleBoundUserInterface(EntityUid owner,
         base.Open();
 
         _window = this.CreateWindow<AccountingConsoleWindow>();
-        _window.OnCardButton += () => SendMessage(new ItemSlotButtonPressedEvent(AccountingConsoleComponent.IdSlotId));
-        _window.OnSelect += account => SendMessage(new AccountingConsoleSelectMessage(account));
-        _window.OnSetMultiplier += (account, multiplier) => SendMessage(new AccountingConsoleSetMultiplierMessage(account, multiplier));
-        _window.OnSetFrozen += (account, frozen) => SendMessage(new AccountingConsoleSetFrozenMessage(account, frozen));
-        _window.OnAdvance += (account, amount) => SendMessage(new AccountingConsoleAdvanceMessage(account, amount));
-        _window.OnBonus += (account, amount) => SendMessage(new AccountingConsoleBonusMessage(account, amount));
-        _window.OnHelper += (account, accept) => SendMessage(new AccountingConsoleHelperMessage(account, accept));
+        _window.Panel.SendMessagesWith(SendMessage);
     }
 
     protected override void UpdateState(BoundUserInterfaceState state)
@@ -30,6 +23,6 @@ public sealed partial class AccountingConsoleBoundUserInterface(EntityUid owner,
         base.UpdateState(state);
 
         if (state is AccountingConsoleUiState consoleState)
-            _window?.UpdateState(consoleState);
+            _window?.Panel.UpdateState(consoleState);
     }
 }

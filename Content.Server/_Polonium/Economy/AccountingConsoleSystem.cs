@@ -1,15 +1,11 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Content.Shared._Polonium.Economy;
-using Content.Server.Popups;
-using Content.Server.Power.EntitySystems;
 using Content.Shared.Access.Systems;
 using Content.Shared.Cargo.Components;
 using Content.Shared.Cargo.Prototypes;
-using Content.Shared.Power;
 using Content.Shared.Station.Systems;
 using Content.Shared.UserInterface;
-using Content.Shared.Verbs;
 using Robust.Shared.Containers;
 using Robust.Shared.Prototypes;
 
@@ -21,16 +17,13 @@ namespace Content.Server._Polonium.Economy;
 /// A department head sees and manages only their department; the Head of Personnel and the Captain manage
 /// everyone and can also freeze accounts. Nobody can change their own account.
 /// An admin console needs no card and works with the accounts of every station.
-/// Consoles with another main screen (department request consoles, funding allocation) open the accounts
-/// through a verb instead.
+/// On a request console the accounts are a tab of its screen: the user's own ID decides there, only the console's
+/// department is listed, and each user gets their own state.
 /// </summary>
 public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSystem
 {
-    [Dependency] private AccessReaderSystem _accessReader = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private PersonalBankSystem _bank = default!;
-    [Dependency] private PopupSystem _popup = default!;
-    [Dependency] private PowerReceiverSystem _power = default!;
     [Dependency] private SharedIdCardSystem _idCard = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private StationSystem _station = default!;
@@ -40,8 +33,8 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
         base.Initialize();
 
         SubscribeLocalEvent<AccountingConsoleComponent, BoundUIOpenedEvent>(OnUiOpened);
-        SubscribeLocalEvent<AccountingConsoleComponent, GetVerbsEvent<AlternativeVerb>>(OnGetVerbs);
-        SubscribeLocalEvent<AccountingConsoleComponent, PowerChangedEvent>(OnPowerChanged);
+        SubscribeLocalEvent<AccountingConsoleComponent, BoundUIClosedEvent>(OnUiClosed);
+        SubscribeLocalEvent<AccountingConsoleComponent, AccountingConsoleRefreshMessage>(OnRefresh);
         SubscribeLocalEvent<AccountingConsoleComponent, EntInsertedIntoContainerMessage>(OnCardChanged);
         SubscribeLocalEvent<AccountingConsoleComponent, EntRemovedFromContainerMessage>(OnCardChanged);
         SubscribeLocalEvent<AccountingConsoleComponent, AccountingConsoleSelectMessage>(OnSelect);
@@ -56,50 +49,35 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
 
     private void OnUiOpened(Entity<AccountingConsoleComponent> ent, ref BoundUIOpenedEvent args)
     {
-        UpdateUi(ent, null);
-    }
-
-    /// <summary>
-    /// Offers the accounts on consoles whose activation opens another screen.
-    /// </summary>
-    private void OnGetVerbs(Entity<AccountingConsoleComponent> ent, ref GetVerbsEvent<AlternativeVerb> args)
-    {
-        if (!args.CanAccess || !args.CanInteract || args.Hands == null)
-            return;
-
-        if (TryComp<ActivatableUIComponent>(ent, out var activatable) &&
-            Equals(activatable.Key, AccountingConsoleUiKey.Key))
-            return;
-
-        var user = args.User;
-        args.Verbs.Add(new AlternativeVerb
+        if (ent.Comp.Department == null)
         {
-            Text = Loc.GetString("accounting-console-open-verb"),
-            // above ejecting the card, so alt-click opens the accounts
-            Priority = 10,
-            Act = () => OpenAccounts(ent, user),
-        });
-    }
-
-    private void OpenAccounts(Entity<AccountingConsoleComponent> ent, EntityUid user)
-    {
-        if (!_power.IsPowered(ent.Owner))
-        {
-            _popup.PopupEntity(Loc.GetString("accounting-console-not-powered"), ent, user);
+            UpdateUi(ent, null);
             return;
         }
 
-        _ui.OpenUi(ent.Owner, AccountingConsoleUiKey.Key, user);
+        // the wires panel opens on the same console
+        if (IsMainUi(ent, args.UiKey))
+            SendUserState(ent, args.Actor, null);
+    }
+
+    private void OnUiClosed(Entity<AccountingConsoleComponent> ent, ref BoundUIClosedEvent args)
+    {
+        if (ent.Comp.Department != null && IsMainUi(ent, args.UiKey))
+            ent.Comp.SelectedByUser.Remove(args.Actor);
+    }
+
+    private void OnRefresh(Entity<AccountingConsoleComponent> ent, ref AccountingConsoleRefreshMessage args)
+    {
+        if (ent.Comp.Department != null)
+            SendUserState(ent, args.Actor, null);
     }
 
     /// <summary>
-    /// Closes the accounts when the console loses power. The console's own screen is closed by
-    /// <c>ActivatableUIRequiresPower</c>, which doesn't know about the accounts opened through the verb.
+    /// Whether the key is the screen the console opens on activation, which shows the accounts tab.
     /// </summary>
-    private void OnPowerChanged(Entity<AccountingConsoleComponent> ent, ref PowerChangedEvent args)
+    private bool IsMainUi(Entity<AccountingConsoleComponent> ent, Enum key)
     {
-        if (!args.Powered)
-            _ui.CloseUi(ent.Owner, AccountingConsoleUiKey.Key);
+        return TryComp<ActivatableUIComponent>(ent, out var activatable) && Equals(activatable.Key, key);
     }
 
     private void OnCardChanged<T>(Entity<AccountingConsoleComponent> ent, ref T args) where T : ContainerModifiedMessage
@@ -113,9 +91,19 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
         var query = EntityQueryEnumerator<AccountingConsoleComponent>();
         while (query.MoveNext(out var uid, out var console))
         {
-            if (_ui.IsUiOpen(uid, AccountingConsoleUiKey.Key))
+            if (IsOpen((uid, console)))
                 UpdateUi((uid, console), null);
         }
+    }
+
+    private bool IsOpen(Entity<AccountingConsoleComponent> ent)
+    {
+        if (ent.Comp.Department == null)
+            return _ui.IsUiOpen(ent.Owner, AccountingConsoleUiKey.Key);
+
+        return TryComp<ActivatableUIComponent>(ent, out var activatable)
+               && activatable.Key != null
+               && _ui.IsUiOpen(ent.Owner, activatable.Key);
     }
 
     /// <summary>
@@ -126,7 +114,7 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
         var query = EntityQueryEnumerator<AccountingConsoleComponent>();
         while (query.MoveNext(out var uid, out var console))
         {
-            if (_ui.IsUiOpen(uid, AccountingConsoleUiKey.Key)
+            if (IsOpen((uid, console))
                 && (console.AdminSignature != null || _station.GetOwningStation(uid) == args.Station))
                 UpdateUi((uid, console), null);
         }
@@ -136,13 +124,20 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
     {
         LocId? error = null;
         if (TryGetStationAccount(ent, args.Account, out _, out var account)
-            && TryGetScope(ent, out var scope)
+            && TryGetScope(ent, args.Actor, out var scope, out _)
             && IsVisible(scope, account))
-            ent.Comp.SelectedAccount = args.Account;
+        {
+            if (ent.Comp.Department != null)
+                ent.Comp.SelectedByUser[args.Actor] = args.Account;
+            else
+                ent.Comp.SelectedAccount = args.Account;
+        }
         else
+        {
             error = "accounting-console-error-no-account";
+        }
 
-        UpdateUi(ent, error);
+        UpdateUi(ent, error, args.Actor);
     }
 
     private void OnSetMultiplier(Entity<AccountingConsoleComponent> ent, ref AccountingConsoleSetMultiplierMessage args)
@@ -154,7 +149,7 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
             return;
         }
 
-        var error = TryGetTarget(ent, args.Account, out var station, out var account, out var changedBy, out var scope);
+        var error = TryGetTarget(ent, args.Actor, args.Account, out var station, out var account, out var changedBy, out var scope, out var canFreeze);
         if (error == null && !InScope(scope, _bank.GetDepartment(account!)))
             error = "accounting-console-error-department";
 
@@ -164,25 +159,25 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
             error = ToError(result);
         }
 
-        UpdateUi(ent, error);
+        UpdateUi(ent, error, args.Actor);
     }
 
     private void OnSetFrozen(Entity<AccountingConsoleComponent> ent, ref AccountingConsoleSetFrozenMessage args)
     {
-        var error = TryGetTarget(ent, args.Account, out var station, out var account, out var changedBy, out var scope);
+        var error = TryGetTarget(ent, args.Actor, args.Account, out var station, out var account, out var changedBy, out var scope, out var canFreeze);
         // Freezing stops every payment, so it stays with whoever manages the whole crew.
-        if (error == null && scope != null)
+        if (error == null && !canFreeze)
             error = "accounting-console-error-full-access";
 
         if (error == null)
             _bank.SetFrozen(station, account!, args.Frozen, changedBy, args.Actor);
 
-        UpdateUi(ent, error);
+        UpdateUi(ent, error, args.Actor);
     }
 
     private void OnAdvance(Entity<AccountingConsoleComponent> ent, ref AccountingConsoleAdvanceMessage args)
     {
-        var error = TryGetTarget(ent, args.Account, out var station, out var account, out var changedBy, out var scope);
+        var error = TryGetTarget(ent, args.Actor, args.Account, out var station, out var account, out var changedBy, out var scope, out var canFreeze);
         if (error == null && !InScope(scope, _bank.GetDepartment(account!)))
             error = "accounting-console-error-department";
 
@@ -192,12 +187,12 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
             error = ToError(result);
         }
 
-        UpdateUi(ent, error);
+        UpdateUi(ent, error, args.Actor);
     }
 
     private void OnBonus(Entity<AccountingConsoleComponent> ent, ref AccountingConsoleBonusMessage args)
     {
-        var error = TryGetTarget(ent, args.Account, out var station, out var account, out var changedBy, out var scope);
+        var error = TryGetTarget(ent, args.Actor, args.Account, out var station, out var account, out var changedBy, out var scope, out var canFreeze);
         if (error == null)
         {
             if (GetBonusDepartment(scope, account!) is { } department)
@@ -206,12 +201,12 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
                 error = "accounting-console-error-department";
         }
 
-        UpdateUi(ent, error);
+        UpdateUi(ent, error, args.Actor);
     }
 
     private void OnHelper(Entity<AccountingConsoleComponent> ent, ref AccountingConsoleHelperMessage args)
     {
-        var error = TryGetTarget(ent, args.Account, out var station, out var account, out var changedBy, out var scope);
+        var error = TryGetTarget(ent, args.Actor, args.Account, out var station, out var account, out var changedBy, out var scope, out var canFreeze);
         if (error == null && !CanManageHelper(scope, account!))
             error = "accounting-console-error-department";
 
@@ -223,40 +218,7 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
                 _bank.EndHelper(station, account!, args.Actor);
         }
 
-        UpdateUi(ent, error);
-    }
-
-    /// <summary>
-    /// Departments the card in the console manages.
-    /// </summary>
-    /// <param name="scope">The departments, or null if the card manages everyone.</param>
-    /// <returns>Whether the card manages anyone at all.</returns>
-    private bool TryGetScope(Entity<AccountingConsoleComponent> ent, out HashSet<ProtoId<CargoAccountPrototype>>? scope)
-    {
-        scope = null;
-        if (ent.Comp.AdminSignature != null)
-            return true;
-
-        // The access lists below decide, not the console's access reader: on a department request console
-        // that reader guards the orders, so it lets in every engineer but would keep out the Head of Personnel.
-        if (ent.Comp.IdSlot.Item is not { } card)
-            return false;
-
-        var tags = _accessReader.FindAccessTags(card, new HashSet<EntityUid> { card });
-        foreach (var access in ent.Comp.FullAccess)
-        {
-            if (tags.Contains(access))
-                return true;
-        }
-
-        scope = new HashSet<ProtoId<CargoAccountPrototype>>();
-        foreach (var (access, department) in ent.Comp.DepartmentAccess)
-        {
-            if (tags.Contains(access))
-                scope.Add(department);
-        }
-
-        return scope.Count > 0;
+        UpdateUi(ent, error, args.Actor);
     }
 
     private static bool InScope(HashSet<ProtoId<CargoAccountPrototype>>? scope, ProtoId<CargoAccountPrototype>? department)
@@ -309,21 +271,23 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
     }
 
     /// <summary>
-    /// Checks that the card in the slot may change the given account.
+    /// Checks that the user, or the card in the slot, may change the given account.
     /// </summary>
     /// <returns>Why the change is refused, or null if it is allowed.</returns>
     private LocId? TryGetTarget(Entity<AccountingConsoleComponent> ent,
+        EntityUid user,
         int number,
         out Entity<PersonalBankComponent> station,
         out PersonalBankAccount? account,
         out string changedBy,
-        out HashSet<ProtoId<CargoAccountPrototype>>? scope)
+        out HashSet<ProtoId<CargoAccountPrototype>>? scope,
+        out bool canFreeze)
     {
         station = default;
         account = null;
         changedBy = string.Empty;
 
-        if (!TryGetScope(ent, out scope))
+        if (!TryGetScope(ent, user, out scope, out canFreeze))
             return "accounting-console-error-access";
 
         if (ent.Comp.AdminSignature is { } signature)
@@ -335,17 +299,44 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
             return null;
         }
 
-        if (ent.Comp.IdSlot.Item is not { } card)
+        if (GetAccessHolder(ent, user) is not { } holder)
             return "accounting-console-error-access";
 
         if (!TryGetStationAccount(ent, number, out station, out account) || !IsVisible(scope, account))
             return "accounting-console-error-no-account";
 
-        if (_bank.TryGetCardAccount(card, out _, out var own) && own.Number == number)
+        if (GetOwnAccount(ent, holder) == number)
             return "accounting-console-error-own";
 
-        changedBy = GetCardName(card);
+        changedBy = GetHolderName(ent, holder);
         return null;
+    }
+
+    /// <summary>
+    /// The ID card that names whoever makes the changes: the one in the slot, or the one the user carries.
+    /// </summary>
+    private EntityUid? GetIdCard(Entity<AccountingConsoleComponent> ent, EntityUid holder)
+    {
+        if (ent.Comp.Department == null)
+            return holder;
+
+        return _idCard.TryFindIdCard(holder, out var id) ? id.Owner : null;
+    }
+
+    /// <summary>
+    /// Number of the account of the card in the slot or the user's own card. They can't change it themselves.
+    /// </summary>
+    private int? GetOwnAccount(Entity<AccountingConsoleComponent> ent, EntityUid holder)
+    {
+        return GetIdCard(ent, holder) is { } card && _bank.TryGetCardAccount(card, out _, out var own)
+            ? own.Number
+            : null;
+    }
+
+    private string GetHolderName(Entity<AccountingConsoleComponent> ent, EntityUid holder)
+    {
+        // the station AI carries no card
+        return GetIdCard(ent, holder) is { } card ? GetCardName(card) : Name(holder);
     }
 
     /// <summary>
@@ -376,51 +367,88 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
             : Name(card);
     }
 
-    private void UpdateUi(Entity<AccountingConsoleComponent> ent, LocId? error)
+    /// <summary>
+    /// Sends the accounts to whoever has them open.
+    /// </summary>
+    /// <param name="error">Why the last action failed. Only its author sees it on a request console.</param>
+    /// <param name="actor">Who did the last action.</param>
+    private void UpdateUi(Entity<AccountingConsoleComponent> ent, LocId? error, EntityUid? actor = null)
+    {
+        if (ent.Comp.Department == null)
+        {
+            _ui.SetUiState(ent.Owner, AccountingConsoleUiKey.Key, BuildState(ent, null, error));
+            return;
+        }
+
+        if (!TryComp<ActivatableUIComponent>(ent, out var activatable) || activatable.Key is not { } key)
+            return;
+
+        foreach (var user in _ui.GetActors(ent.Owner, key).ToList())
+        {
+            SendUserState(ent, user, user == actor ? error : null);
+        }
+    }
+
+    private void SendUserState(Entity<AccountingConsoleComponent> ent, EntityUid user, LocId? error)
+    {
+        if (!TryComp<ActivatableUIComponent>(ent, out var activatable) || activatable.Key is not { } key)
+            return;
+
+        _ui.ServerSendUiMessage(ent.Owner, key, new AccountingConsoleStateMessage(BuildState(ent, user, error)), user);
+    }
+
+    private AccountingConsoleUiState BuildState(Entity<AccountingConsoleComponent> ent, EntityUid? user, LocId? error)
     {
         var admin = ent.Comp.AdminSignature;
-        var card = admin == null ? ent.Comp.IdSlot.Item : null;
-        var authorized = TryGetScope(ent, out var scope);
-        var cardName = admin != null ? Loc.GetString(admin.Value) : card == null ? null : GetCardName(card.Value);
-        var state = new AccountingConsoleUiState(authorized, cardName)
+        var holder = GetAccessHolder(ent, user);
+        var card = holder is { } h ? GetIdCard(ent, h) : null;
+        var authorized = TryGetScope(ent, user, out var scope, out var canFreeze);
+        var holderName = admin != null ? Loc.GetString(admin.Value) : holder == null ? null : GetHolderName(ent, holder.Value);
+        var state = new AccountingConsoleUiState(authorized, holderName)
         {
             Card = GetNetEntity(card),
             CardJob = admin != null
                 ? Loc.GetString("accounting-console-full-access")
                 : card != null && _idCard.TryGetIdCard(card.Value, out var id) ? id.Comp.LocalizedJobTitle ?? string.Empty : string.Empty,
-            NoCard = admin != null,
+            // nothing to take out on an admin console or a request console
+            NoCard = admin != null || ent.Comp.Department != null,
             Error = error,
             MinMultiplier = ent.Comp.MinMultiplier,
             MaxMultiplier = ent.Comp.MaxMultiplier,
             MultiplierStep = ent.Comp.MultiplierStep,
             FullAccess = scope == null,
+            CanFreeze = canFreeze,
             Departments = scope == null ? string.Empty : string.Join(", ", scope.Select(_bank.DepartmentName)),
         };
 
         // Without access the console shows nothing about the accounts.
         // An admin console lists every station, a normal one only its own.
         var station = admin == null ? _station.GetOwningStation(ent) : null;
-        if (authorized && (admin != null || station != null))
+        if (!authorized || admin == null && station == null)
+            return state;
+
+        int? own = holder is { } ownHolder ? GetOwnAccount(ent, ownHolder) : null;
+
+        state.Accounts = _bank.GetAllAccounts()
+            .Where(a => (admin != null || a.Station.Owner == station) && IsVisible(scope, a.Account))
+            .Select(a => ToEntry(a.Station, a.Account, own, scope))
+            .OrderBy(entry => entry.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        int? selected = ent.Comp.Department == null
+            ? ent.Comp.SelectedAccount
+            : user is { } u && ent.Comp.SelectedByUser.TryGetValue(u, out var bySelected) ? bySelected : null;
+
+        if (selected is { } number
+            && TryGetStationAccount(ent, number, out _, out var selectedAccount)
+            && IsVisible(scope, selectedAccount))
         {
-            int? own = card != null && _bank.TryGetCardAccount(card.Value, out _, out var ownAccount) ? ownAccount.Number : null;
-
-            state.Accounts = _bank.GetAllAccounts()
-                .Where(a => (admin != null || a.Station.Owner == station) && IsVisible(scope, a.Account))
-                .Select(a => ToEntry(a.Station, a.Account, own, scope))
-                .OrderBy(entry => entry.Name, StringComparer.CurrentCultureIgnoreCase)
-                .ToList();
-
-            if (ent.Comp.SelectedAccount is { } selected
-                && TryGetStationAccount(ent, selected, out _, out var selectedAccount)
-                && IsVisible(scope, selectedAccount))
-            {
-                state.Selected = selected;
-                state.History = new(selectedAccount.History);
-                state.History.Reverse();
-            }
+            state.Selected = number;
+            state.History = new(selectedAccount.History);
+            state.History.Reverse();
         }
 
-        _ui.SetUiState(ent.Owner, AccountingConsoleUiKey.Key, state);
+        return state;
     }
 
     private AccountingConsoleAccount ToEntry(Entity<PersonalBankComponent> station,

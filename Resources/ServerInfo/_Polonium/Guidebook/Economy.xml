@@ -37,12 +37,16 @@ Kierownik Personelu ma w szafce płytkę konsoli księgowej i buduje ją sam. Za
 - karta z dostępem Kierownika Personelu (Kierownik Personelu i Kapitan) widzi wszystkie konta i może wszystko, także zamrażać konta,
 - karta szefa działu (Główny Inżynier, Ordynator, Komendant, Kierownik Badań, Kwatermistrz) widzi tylko ludzi swojego działu i jego pomocników. Nie zamraża kont.
 
-Nie każdy dział ma miejsce na osobną konsolę, dlatego te same funkcje mają konsole zamówień działów i konsola alokacji funduszy na mostku. Włóż do niej kartę ID i wybierz „Księgowość działu” z menu konsoli (Alt + kliknięcie). Co zobaczysz, zależy od karty, tak samo jak w konsoli księgowej.
+Nie każdy dział ma miejsce na osobną konsolę, dlatego konsole zamówień działów (także główna konsola logistyki) mają zakładkę „Księgowość”. Nie wkłada się do nich karty: zakładki zależą od karty ID, którą masz przy sobie, w ręce albo w PDA.
+
+- Każdy z dostępem działu widzi zamówienia.
+- Szef tego działu, Kierownik Personelu i Kapitan widzą też zakładki „Fundusze” (wypłaty i przelewy z konta działu) oraz „Księgowość”.
+
+Zakładka „Księgowość” pokazuje tylko ludzi działu tej konsoli i jego pomocników. Kierownik Personelu i Kapitan mogą w niej wszystko, co w konsoli księgowej, także zamrażać konta.
 
 <Box>
   <GuideEntityEmbed Entity="ComputerAccounting"/>
   <GuideEntityEmbed Entity="ComputerCargoOrdersEngineering"/>
-  <GuideEntityEmbed Entity="ComputerFundingAllocation"/>
 </Box>
 
 Konsola pokazuje wszystkie konta stacji z saldem i historią. Na wybranym koncie możesz:

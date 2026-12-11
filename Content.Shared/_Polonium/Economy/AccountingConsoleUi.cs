@@ -127,6 +127,11 @@ public sealed class AccountingConsoleUiState(bool authorized, string? cardName) 
     public bool FullAccess;
 
     /// <summary>
+    /// The card or the user has full access, so accounts can be frozen, even if the console lists one department.
+    /// </summary>
+    public bool CanFreeze;
+
+    /// <summary>
     /// Departments the card manages, as shown in the header. Empty with full access.
     /// </summary>
     public string Departments = string.Empty;
@@ -178,3 +183,19 @@ public sealed class AccountingConsoleHelperMessage(int account, bool accept) : B
     public readonly int Account = account;
     public readonly bool Accept = accept;
 }
+
+/// <summary>
+/// The accounts tab of a request console for one user. Each user sees their own accounts there, because their own
+/// ID decides, so it goes to each of them separately instead of as the interface's state.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class AccountingConsoleStateMessage(AccountingConsoleUiState state) : BoundUserInterfaceMessage
+{
+    public readonly AccountingConsoleUiState State = state;
+}
+
+/// <summary>
+/// Asks again for the accounts tab of a request console, when the user's access changed while it was open.
+/// </summary>
+[Serializable, NetSerializable]
+public sealed class AccountingConsoleRefreshMessage : BoundUserInterfaceMessage;

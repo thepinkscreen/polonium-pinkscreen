@@ -10,7 +10,8 @@ namespace Content.Shared._Polonium.Economy;
 /// The console for personal accounts: salary multipliers, bonuses, department helpers, freezing and salary advances.
 /// It works only with an ID card in its slot. A card with <see cref="FullAccess"/> manages everyone,
 /// a card with one of <see cref="DepartmentAccess"/> only that head's department, any other card nobody.
-/// It is a console of its own or part of a department request or funding allocation console.
+/// On a request console with a <see cref="Department"/> it is a tab of the console's screen instead,
+/// with no slot: the user's own ID decides.
 /// </summary>
 [RegisterComponent, NetworkedComponent, Access(typeof(SharedAccountingConsoleSystem))]
 public sealed partial class AccountingConsoleComponent : Component
@@ -61,8 +62,23 @@ public sealed partial class AccountingConsoleComponent : Component
     public LocId? AdminSignature;
 
     /// <summary>
+    /// Set on department request consoles. The accounts are then a tab of the console's own screen, with no card
+    /// slot: the ID the user carries decides, and only this department's people are listed. Full access manages
+    /// them all and can freeze, the head's access only the head's own department.
+    /// </summary>
+    [DataField]
+    public ProtoId<CargoAccountPrototype>? Department;
+
+    /// <summary>
     /// Account whose details and history the console shows. Only the server sets it.
     /// </summary>
     [ViewVariables]
     public int? SelectedAccount;
+
+    /// <summary>
+    /// On a console with a <see cref="Department"/>, the account each user looks at, because each sees their own
+    /// screen. Only the server sets it.
+    /// </summary>
+    [ViewVariables]
+    public Dictionary<EntityUid, int> SelectedByUser = new();
 }

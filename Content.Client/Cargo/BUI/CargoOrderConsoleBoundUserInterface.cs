@@ -1,4 +1,5 @@
 using Content.Client.Cargo.UI;
+using Content.Shared._Polonium.Economy; // Polonium
 using Content.Shared.Cargo;
 using Content.Shared.Cargo.BUI;
 using Content.Shared.Cargo.Components;
@@ -103,6 +104,11 @@ namespace Content.Client.Cargo.BUI
                 SendMessage(new CargoConsoleToggleLimitMessage());
             };
 
+            // Polonium: the accounts tab
+            _menu.AccountsPanel.SendMessagesWith(SendMessage);
+            _menu.OnAccountsRefresh += () => SendMessage(new AccountingConsoleRefreshMessage());
+            // Polonium end
+
             _menu.OpenCentered();
         }
 
@@ -144,6 +150,16 @@ namespace Content.Client.Cargo.BUI
             _menu?.UpdateStation(station);
             Populate(cState.Orders);
         }
+
+        // Polonium: each user gets their own accounts, so they come as a message instead of the state
+        protected override void ReceiveMessage(BoundUserInterfaceMessage message)
+        {
+            base.ReceiveMessage(message);
+
+            if (message is AccountingConsoleStateMessage accounts)
+                _menu?.AccountsPanel.UpdateState(accounts.State);
+        }
+        // Polonium end
 
         protected override void Dispose(bool disposing)
         {

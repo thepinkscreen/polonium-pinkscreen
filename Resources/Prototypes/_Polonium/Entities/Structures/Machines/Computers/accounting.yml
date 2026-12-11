@@ -1,6 +1,6 @@
 # The accounts part of a console: the ID card slot and which head manages which department.
-# Department request consoles and the funding allocation console have it too, because not every department
-# has room for an accounting computer.
+# Department request consoles have it too, as a tab of their screen, because not every department has room
+# for an accounting computer. They set a department and need no card: the user's own ID decides.
 - type: entity
   abstract: true
   id: BaseAccountingConsole
