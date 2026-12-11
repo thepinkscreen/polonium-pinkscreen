@@ -104,6 +104,7 @@ accounting-console-freeze-button = Zamroź konto
 accounting-console-unfreeze-button = Odmroź konto
 accounting-console-hint-own = Nie możesz zmieniać konta swojej karty ID.
 accounting-console-hint-fixed = Tę pensję ustala Centralne Dowództwo, więc nie da się jej tu zmienić ani dać zaliczki.
+accounting-console-hint-central-command-advance = Tę pensję płaci Centralne Dowództwo, więc żaden dział nie da na nią zaliczki.
 accounting-console-hint-advance = Zaliczka to najwyżej jedna pensja ({$max} spesos). Płaci ją dział, a odbiera z najbliższych wypłat.
 accounting-console-history-header = Historia
 accounting-console-error-access = Karta ID w konsoli nie ma dostępu.

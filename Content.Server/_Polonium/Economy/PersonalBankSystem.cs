@@ -575,7 +575,8 @@ public sealed partial class PersonalBankSystem : EntitySystem
     }
 
     /// <summary>
-    /// Sets the multiplier of the owner's salary. Salaries paid by Central Command, and jobs without one, are fixed.
+    /// Sets the multiplier of the owner's salary. Jobs without a salary are fixed. A salary Central Command pays
+    /// itself, such as the Captain's, is changed only on an admin console, which the console checks.
     /// </summary>
     /// <param name="changedBy">Name of whoever changed it, for the account's history.</param>
     public PersonalBankResult TrySetSalaryMultiplier(Entity<PersonalBankComponent> station,
@@ -584,7 +585,7 @@ public sealed partial class PersonalBankSystem : EntitySystem
         string changedBy,
         EntityUid user)
     {
-        if (GetSalary(account).Account == null)
+        if (GetBaseSalary(account).Amount <= 0)
             return PersonalBankResult.FixedSalary;
 
         account.SalaryMultiplier = multiplier;

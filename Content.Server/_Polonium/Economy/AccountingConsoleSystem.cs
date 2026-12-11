@@ -15,13 +15,14 @@ namespace Content.Server._Polonium.Economy;
 /// The accounting console: lists the personal accounts of its station and lets whoever has the console's access
 /// on the inserted ID card change salaries, pay bonuses and advances and answer department helpers.
 /// A department head sees and manages only their department; the Head of Personnel and the Captain manage
-/// everyone and can also freeze accounts. Nobody can change their own account.
+/// everyone and can also freeze accounts. A department head can't change their own account.
 /// An admin console needs no card and works with the accounts of every station.
 /// On a request console the accounts are a tab of its screen: the user's own ID decides there, only the console's
 /// department is listed, and each user gets their own state.
 /// </summary>
 public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSystem
 {
+    [Dependency] private AccessReaderSystem _accessReader = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private PersonalBankSystem _bank = default!;
     [Dependency] private SharedIdCardSystem _idCard = default!;
@@ -150,7 +151,7 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
         }
 
         var error = TryGetTarget(ent, args.Actor, args.Account, out var station, out var account, out var changedBy, out var scope, out var canFreeze);
-        if (error == null && !InScope(scope, _bank.GetDepartment(account!)))
+        if (error == null && !CanManageSalary(ent, scope, account!))
             error = "accounting-console-error-department";
 
         if (error == null)
@@ -178,7 +179,7 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
     private void OnAdvance(Entity<AccountingConsoleComponent> ent, ref AccountingConsoleAdvanceMessage args)
     {
         var error = TryGetTarget(ent, args.Actor, args.Account, out var station, out var account, out var changedBy, out var scope, out var canFreeze);
-        if (error == null && !InScope(scope, _bank.GetDepartment(account!)))
+        if (error == null && !CanManageSalary(ent, scope, account!))
             error = "accounting-console-error-department";
 
         if (error == null)
@@ -259,6 +260,21 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
         return null;
     }
 
+    /// <summary>
+    /// Whether the console may change the owner's salary or give an advance: only the managed departments pay
+    /// from their budget. Central Command sets the salaries it pays itself, such as the Captain's, so only an
+    /// admin console changes them.
+    /// </summary>
+    private bool CanManageSalary(Entity<AccountingConsoleComponent> ent,
+        HashSet<ProtoId<CargoAccountPrototype>>? scope,
+        PersonalBankAccount account)
+    {
+        if (ent.Comp.AdminSignature != null)
+            return true;
+
+        return _bank.GetDepartment(account) is { } department && InScope(scope, department);
+    }
+
     private static bool CanManageHelper(HashSet<ProtoId<CargoAccountPrototype>>? scope, PersonalBankAccount account)
     {
         return account.HelperRequest is { } request && InScope(scope, request)
@@ -305,7 +321,9 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
         if (!TryGetStationAccount(ent, number, out station, out account) || !IsVisible(scope, account))
             return "accounting-console-error-no-account";
 
-        if (GetOwnAccount(ent, holder) == number)
+        // Whoever manages the whole crew changes their own account too: the Head of Personnel is paid by Service.
+        // The Captain's salary stays fixed anyway, because Central Command pays it.
+        if (!canFreeze && GetOwnAccounts(ent, holder).Contains(number))
             return "accounting-console-error-own";
 
         changedBy = GetHolderName(ent, holder);
@@ -324,13 +342,23 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
     }
 
     /// <summary>
-    /// Number of the account of the card in the slot or the user's own card. They can't change it themselves.
+    /// Accounts of the card in the slot, or of every ID card the user carries, because any of them can give
+    /// the access. A department head can't change them.
     /// </summary>
-    private int? GetOwnAccount(Entity<AccountingConsoleComponent> ent, EntityUid holder)
+    private HashSet<int> GetOwnAccounts(Entity<AccountingConsoleComponent> ent, EntityUid holder)
     {
-        return GetIdCard(ent, holder) is { } card && _bank.TryGetCardAccount(card, out _, out var own)
-            ? own.Number
-            : null;
+        var own = new HashSet<int>();
+        var items = ent.Comp.Department == null
+            ? new HashSet<EntityUid> { holder }
+            : _accessReader.FindPotentialAccessItems(holder);
+
+        foreach (var item in items)
+        {
+            if (_idCard.TryGetIdCard(item, out var card) && _bank.TryGetCardAccount(card, out _, out var account))
+                own.Add(account.Number);
+        }
+
+        return own;
     }
 
     private string GetHolderName(Entity<AccountingConsoleComponent> ent, EntityUid holder)
@@ -427,11 +455,11 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
         if (!authorized || admin == null && station == null)
             return state;
 
-        int? own = holder is { } ownHolder ? GetOwnAccount(ent, ownHolder) : null;
+        var own = holder is { } ownHolder && !canFreeze ? GetOwnAccounts(ent, ownHolder) : null;
 
         state.Accounts = _bank.GetAllAccounts()
             .Where(a => (admin != null || a.Station.Owner == station) && IsVisible(scope, a.Account))
-            .Select(a => ToEntry(a.Station, a.Account, own, scope))
+            .Select(a => ToEntry(ent, a.Station, a.Account, own, scope))
             .OrderBy(entry => entry.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
@@ -451,9 +479,10 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
         return state;
     }
 
-    private AccountingConsoleAccount ToEntry(Entity<PersonalBankComponent> station,
+    private AccountingConsoleAccount ToEntry(Entity<AccountingConsoleComponent> ent,
+        Entity<PersonalBankComponent> station,
         PersonalBankAccount account,
-        int? own,
+        HashSet<int>? own,
         HashSet<ProtoId<CargoAccountPrototype>>? scope)
     {
         var bonusDepartment = GetBonusDepartment(scope, account);
@@ -474,8 +503,8 @@ public sealed partial class AccountingConsoleSystem : SharedAccountingConsoleSys
             Frozen = account.Frozen,
             AdvanceOwed = account.AdvanceOwed,
             CentralCommandPaid = salary is { Amount: > 0, Account: null },
-            Own = account.Number == own,
-            CanManageSalary = salary.Account != null && InScope(scope, salary.Account),
+            Own = own != null && own.Contains(account.Number),
+            CanManageSalary = CanManageSalary(ent, scope, account),
             BonusDepartment = bonusDepartment is { } bonus ? _bank.DepartmentName(bonus) : null,
             BonusLimit = bonusDepartment is { } limited ? _bank.GetBonusLimit(station, limited) : 0,
             HelperDepartment = account.HelperDepartment is { } helper ? _bank.DepartmentName(helper) : null,

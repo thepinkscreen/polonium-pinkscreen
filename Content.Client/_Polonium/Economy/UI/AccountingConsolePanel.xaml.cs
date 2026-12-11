@@ -311,7 +311,7 @@ public sealed partial class AccountingConsolePanel : BoxContainer
             _pickedMultiplier = _multipliers.FindIndex(m => MathF.Abs(m - account.Multiplier) < 0.001f);
         }
 
-        var salaryFixed = account.CentralCommandPaid || account.Salary <= 0;
+        var salaryFixed = account.CentralCommandPaid && !account.CanManageSalary || account.Salary <= 0;
         _canChangeSalary = !account.Own && !salaryFixed && account.CanManageSalary;
         UpdateMultiplier();
 
@@ -323,11 +323,15 @@ public sealed partial class AccountingConsolePanel : BoxContainer
         SalaryHintLabel.Visible = !_canChangeSalary;
         SetHint(SalaryHintLabel, salaryHint);
 
-        AdvanceButton.Disabled = !_canChangeSalary || account.Frozen || account.AdvanceOwed > 0;
+        // No department pays an advance on a salary from Central Command, even where an admin may change it.
+        var canAdvance = _canChangeSalary && !account.CentralCommandPaid;
+        AdvanceButton.Disabled = !canAdvance || account.Frozen || account.AdvanceOwed > 0;
         AdvanceEdit.Editable = !AdvanceButton.Disabled;
-        SetHint(AdvanceHintLabel, _canChangeSalary
+        SetHint(AdvanceHintLabel, canAdvance
             ? Loc.GetString("accounting-console-hint-advance", ("max", account.Salary))
-            : salaryHint);
+            : _canChangeSalary
+                ? Loc.GetString("accounting-console-hint-central-command-advance")
+                : salaryHint);
 
         var canBonus = !account.Own && account.BonusDepartment != null;
         BonusButton.Disabled = !canBonus || account.Frozen || account.BonusLimit <= 0;

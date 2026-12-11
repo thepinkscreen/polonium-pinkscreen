@@ -104,6 +104,7 @@ accounting-console-freeze-button = Freeze account
 accounting-console-unfreeze-button = Unfreeze account
 accounting-console-hint-own = You can't change the account of your own ID card.
 accounting-console-hint-fixed = Central Command sets this salary; it can't be changed or advanced here.
+accounting-console-hint-central-command-advance = Central Command pays this salary, so no department gives an advance on it.
 accounting-console-hint-advance = An advance is at most one salary ({$max} spesos), paid by the department and taken back from the next paydays.
 accounting-console-history-header = History
 accounting-console-error-access = The ID card in the console has no access.
