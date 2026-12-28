@@ -6,7 +6,10 @@ using Content.Server._Polonium.Economy;
 using Content.Server.Cargo.Systems;
 using Content.Shared.Power.EntitySystems;
 using Content.Server.Station.Systems;
+using Content.Server.VendingMachines;
 using Content.Server.VendingMachines.Components;
+using Content.Shared.Access.Components;
+using Content.Shared.Access.Systems;
 using Content.Shared.Damage;
 using Content.Shared.Damage.Prototypes;
 using Content.Shared.Damage.Systems;
@@ -26,6 +29,7 @@ using Content.Shared.VendingMachines;
 using Content.Shared.VendingMachines.Components;
 using NUnit.Framework;
 using Robust.Shared.GameObjects;
+using Robust.Shared.Localization;
 using Robust.Shared.Map;
 using Robust.Shared.Prototypes;
 
@@ -559,6 +563,118 @@ public sealed class PaidVendingTest : GameTest
             damageable.TryChangeDamage(machine, new DamageSpecifier(blunt, FixedPoint2.New(90)), ignoreResistances: true);
             Assert.That(vendComp.Broken, "The machine still breaks.");
             Assert.That(Stock(), Is.EqualTo(start), "Breaking throws nothing out of a paid machine.");
+        });
+    }
+
+    /// <summary>
+    /// The access log lists only items that came out: a refused purchase leaves nothing, a purchase leaves the name from
+    /// the buyer's ID card, an item thrown out by the machine leaves no name, and a disabled log records nothing.
+    /// </summary>
+    [Test]
+    public async Task DispensedItemsAreLogged()
+    {
+        var server = Pair.Server;
+        var entMan = server.EntMan;
+        var map = await Pair.CreateTestMap();
+
+        var loc = server.ResolveDependency<ILocalizationManager>();
+        var vending = entMan.System<VendingMachineSystem>();
+        var access = entMan.System<AccessReaderSystem>();
+        var interaction = entMan.System<SharedInteractionSystem>();
+        var hands = entMan.System<SharedHandsSystem>();
+
+        EntityUid user = default;
+        EntityUid machine = default;
+        VendingMachineComponent vendComp = default!;
+        AccessReaderComponent reader = default!;
+
+        await server.WaitPost(() =>
+        {
+            user = entMan.SpawnEntity(Mob, new MapCoordinates(Vector2.Zero, map.MapId));
+            machine = entMan.SpawnEntity(Cigs, new EntityCoordinates(map.Grid, Vector2.Zero));
+            vendComp = entMan.GetComponent<VendingMachineComponent>(machine);
+            reader = entMan.GetComponent<AccessReaderComponent>(machine);
+            entMan.System<SharedPowerReceiverSystem>().SetNeedsPower(machine, false);
+        });
+        await Pair.RunTicksSync(5);
+
+        var item = server.ProtoMan.Index(CigPack).Name;
+
+        await server.WaitAssertion(() =>
+        {
+            Buy();
+            Assert.That(reader.AccessLog, Is.Empty, "A refused purchase isn't logged.");
+
+            var cash = entMan.SpawnEntity(Cash, entMan.GetComponent<TransformComponent>(user).Coordinates);
+            Assert.That(hands.TryPickupAnyHand(user, cash));
+            interaction.InteractUsing(user, cash, machine, entMan.GetComponent<TransformComponent>(machine).Coordinates, false, false);
+            Buy();
+            Assert.That(reader.AccessLog, Is.Empty, "The item is logged once it comes out.");
+        });
+        await Pair.RunSeconds(3);
+
+        await server.WaitAssertion(() =>
+        {
+            var unknown = loc.GetString("paid-vending-log-unknown");
+            Assert.That(Log(), Is.EqualTo(new[] { loc.GetString("paid-vending-log-cash", ("buyer", unknown), ("item", item)) }));
+
+            var card = entMan.SpawnEntity(IdCard, entMan.GetComponent<TransformComponent>(user).Coordinates);
+            Assert.That(entMan.System<SharedIdCardSystem>().TryChangeFullName(card, "Anna Nowak"));
+            Assert.That(hands.TryPickupAnyHand(user, card));
+            Buy();
+        });
+        await Pair.RunSeconds(3);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Log(), Has.Length.EqualTo(2));
+            Assert.That(Log()[1], Does.Contain("Anna Nowak").And.Contain(item));
+
+            vending.EjectRandom((machine, vendComp), true);
+        });
+        await Pair.RunSeconds(3);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Log(), Has.Length.EqualTo(3));
+            Assert.That(Log()[2], Does.StartWith(loc.GetString("paid-vending-log-malfunction", ("item", string.Empty)).TrimEnd()));
+            Assert.That(Log()[2], Does.Not.Contain("Anna Nowak"), "A thrown out item names nobody.");
+
+            access.SetLoggingActive((machine, reader), false);
+            Buy();
+        });
+        await Pair.RunSeconds(3);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(Log(), Has.Length.EqualTo(3), "Nothing is logged while the log wire is cut.");
+        });
+
+        void Buy() => vending.AuthorizedVend(machine, user, InventoryType.Regular, CigPack, vendComp);
+        string[] Log() => reader.AccessLog.Select(entry => entry.Accessor).ToArray();
+    }
+
+    /// <summary>
+    /// Every paid machine has an access reader, because the LogProbe reads the log from it.
+    /// </summary>
+    [Test]
+    public async Task PaidMachinesHaveAccessReaders()
+    {
+        var server = Pair.Server;
+        var compFact = server.ResolveDependency<IComponentFactory>();
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.Multiple(() =>
+            {
+                foreach (var proto in server.ProtoMan.EnumeratePrototypes<EntityPrototype>())
+                {
+                    if (proto.Abstract || !proto.TryComp<PaidVendingMachineComponent>(out _, compFact))
+                        continue;
+
+                    Assert.That(proto.TryComp<AccessReaderComponent>(out _, compFact), $"{proto.ID} has no access reader.");
+                }
+            });
         });
     }
 }

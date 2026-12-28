@@ -65,6 +65,11 @@ public sealed partial class VendingMachineSystem : SharedVendingMachineSystem
 
         ejectComponent.NextItemToEject = null;
         ejectComponent.ThrowNextItem = false;
+
+        // Polonium: paid machines log every item that comes out
+        var ejected = new VendingMachineItemEjectedEvent(ent);
+        RaiseLocalEvent(uid, ref ejected);
+        // Polonium end
     }
 
     public override void Update(float frameTime)

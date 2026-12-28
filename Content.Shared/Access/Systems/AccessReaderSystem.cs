@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Text;
+using Content.Shared._Polonium.Access; // Polonium
 using Content.Shared.Access.Components;
 using Content.Shared.DeviceLinking.Events;
 using Content.Shared.Emag.Systems;
@@ -218,7 +219,7 @@ public sealed partial class AccessReaderSystem : EntitySystem
         if (!IsAllowed(access, stationKeys, target, reader))
             return false;
 
-        if (!_tag.HasTag(user, PreventAccessLoggingTag))
+        if (LeavesAccessLogs(user)) // Polonium: the tag check is shared with paid vending machines
             LogAccess((target, reader), user);
 
         return true;
@@ -916,15 +917,38 @@ public sealed partial class AccessReaderSystem : EntitySystem
         if (IsPaused(ent) || ent.Comp.LoggingDisabled)
             return;
 
+        // Polonium: paid vending machines log what was bought instead of every attempt
+        var attempt = new AccessLogAttemptEvent();
+        RaiseLocalEvent(ent, ref attempt);
+        if (attempt.Cancelled)
+            return;
+
+        LogAccess(ent, GetAccessorName(ent, accessor) ?? Loc.GetString("access-reader-unknown-id"));
+    }
+
+    /// <summary>
+    /// Whether the user's actions are recorded in access logs. Admin ghosts leave none.
+    /// </summary>
+    public bool LeavesAccessLogs(EntityUid user)
+    {
+        return !_tag.HasTag(user, PreventAccessLoggingTag);
+    }
+
+    /// <summary>
+    /// The name an access log shows for the accessor, or null if they can't be identified.
+    /// </summary>
+    /// <param name="reader">The reader that would log the access</param>
+    /// <param name="accessor">The accessor to identify</param>
+    public string? GetAccessorName(EntityUid reader, EntityUid accessor)
+    {
+        // Polonium end
         string? name = null;
         if (TryComp<NameIdentifierComponent>(accessor, out var nameIdentifier))
             name = nameIdentifier.FullIdentifier;
 
         // TODO pass the ID card on IsAllowed() instead of using this expensive method
         // Set name if the accessor has a card and that card has a name and allows itself to be recorded
-        name = _identity.GetIdentityShortInfo(accessor, ent, true) ?? name;
-
-        LogAccess(ent, name ?? Loc.GetString("access-reader-unknown-id"));
+        return _identity.GetIdentityShortInfo(accessor, reader, true) ?? name; // Polonium: returned instead of logged
     }
 
     /// <summary>

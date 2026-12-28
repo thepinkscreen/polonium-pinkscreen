@@ -46,4 +46,10 @@ public sealed partial class PaidVendingMachineComponent : Component
     /// </summary>
     [AutoNetworkedField]
     public EntityUid? CashOwner;
+
+    /// <summary>
+    /// The purchase whose item is on its way out. Only the server uses it, to log the item once it comes out.
+    /// </summary>
+    [ViewVariables]
+    public VendingSale? PendingSale;
 }

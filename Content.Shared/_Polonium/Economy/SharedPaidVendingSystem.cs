@@ -1,3 +1,4 @@
+using Content.Shared._Polonium.Access;
 using Content.Shared._Polonium.VendingMachines;
 using Content.Shared.Access.Systems;
 using Content.Shared.Cargo.Components;
@@ -52,6 +53,7 @@ public abstract partial class SharedPaidVendingSystem : EntitySystem
         SubscribeLocalEvent<PaidVendingMachineComponent, ComponentRemove>(OnRemove);
         SubscribeLocalEvent<PaidVendingMachineComponent, VendingMachineVendAttemptEvent>(OnVendAttempt);
         SubscribeLocalEvent<PaidVendingMachineComponent, VendingMachineDamageEjectAttemptEvent>(OnDamageEjectAttempt);
+        SubscribeLocalEvent<PaidVendingMachineComponent, AccessLogAttemptEvent>(OnAccessLogAttempt);
         SubscribeLocalEvent<PaidVendingMachineComponent, InteractUsingEvent>(OnInteractUsing, before: [typeof(ItemSlotsSystem)]);
         SubscribeLocalEvent<PaidVendingMachineComponent, ExaminedEvent>(OnExamined);
         SubscribeLocalEvent<PaidVendingMachineComponent, ItemSlotInsertAttemptEvent>(OnCashInsertAttempt);
@@ -342,12 +344,40 @@ public abstract partial class SharedPaidVendingSystem : EntitySystem
 
     private void OnVendAttempt(Entity<PaidVendingMachineComponent> ent, ref VendingMachineVendAttemptEvent args)
     {
-        if (args.Cancelled || args.User is not { } user || GetPrice(ent.Comp, args.Item) is not { } price)
+        if (args.Cancelled || args.User is not { } user)
             return;
+
+        if (GetPrice(ent.Comp, args.Item) is not { } price)
+        {
+            OnSold(ent, user, args.Item, VendingPayment.Free);
+            return;
+        }
 
         // the client never predicts a paid vend, see TryPay
         args.Unpredicted = true;
         if (!TryPay(ent, user, args.Item, price))
+        {
+            args.Cancelled = true;
+            return;
+        }
+
+        OnSold(ent, user, args.Item, PaysByCard(ent.Comp, user) ? VendingPayment.Card : VendingPayment.Cash);
+    }
+
+    /// <summary>
+    /// Called when the machine agreed to give the item to the user, before the item comes out.
+    /// </summary>
+    protected virtual void OnSold(Entity<PaidVendingMachineComponent> machine, EntityUid user, EntProtoId item, VendingPayment payment)
+    {
+    }
+
+    /// <summary>
+    /// The access reader would log everyone who presses a button, even if they couldn't pay. A paid machine logs
+    /// the items that came out instead.
+    /// </summary>
+    private void OnAccessLogAttempt(Entity<PaidVendingMachineComponent> ent, ref AccessLogAttemptEvent args)
+    {
+        if (!ent.Comp.AllItemsFree)
             args.Cancelled = true;
     }
 

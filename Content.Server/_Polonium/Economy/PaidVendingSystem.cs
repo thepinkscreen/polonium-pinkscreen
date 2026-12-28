@@ -1,5 +1,8 @@
 using Content.Server.Cargo.Systems;
 using Content.Shared._Polonium.Economy;
+using Content.Shared._Polonium.VendingMachines;
+using Content.Shared.Access.Components;
+using Content.Shared.Access.Systems;
 using Content.Shared.Administration.Logs;
 using Content.Shared.Cargo.Components;
 using Content.Shared.Containers.ItemSlots;
@@ -18,6 +21,7 @@ namespace Content.Server._Polonium.Economy;
 /// </summary>
 public sealed partial class PaidVendingSystem : SharedPaidVendingSystem
 {
+    [Dependency] private AccessReaderSystem _accessReader = default!;
     [Dependency] private CargoSystem _cargo = default!;
     [Dependency] private IPrototypeManager _proto = default!;
     [Dependency] private ISharedAdminLogManager _adminLog = default!;
@@ -30,6 +34,55 @@ public sealed partial class PaidVendingSystem : SharedPaidVendingSystem
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private SharedVendingMachineSystem _vending = default!;
     [Dependency] private StationSystem _station = default!;
+
+    public override void Initialize()
+    {
+        base.Initialize();
+
+        SubscribeLocalEvent<PaidVendingMachineComponent, VendingMachineItemEjectedEvent>(OnItemEjected);
+    }
+
+    protected override void OnSold(Entity<PaidVendingMachineComponent> machine, EntityUid user, EntProtoId item, VendingPayment payment)
+    {
+        // The name is read now, because the buyer may put their card away before the item comes out.
+        machine.Comp.PendingSale = new VendingSale(item,
+            _accessReader.GetAccessorName(machine, user),
+            payment,
+            _accessReader.LeavesAccessLogs(user));
+    }
+
+    /// <summary>
+    /// Writes every item that came out to the access log, which detectives read with a LogProbe.
+    /// </summary>
+    private void OnItemEjected(Entity<PaidVendingMachineComponent> ent, ref VendingMachineItemEjectedEvent args)
+    {
+        var pending = ent.Comp.PendingSale;
+        ent.Comp.PendingSale = null;
+
+        if (ent.Comp.AllItemsFree || !TryComp<AccessReaderComponent>(ent, out var reader))
+            return;
+
+        var item = Name(args.Item);
+
+        // An item nobody bought was thrown out by the wires, an EMP or a station event.
+        if (pending is not { } sale || sale.Item.Id != Prototype(args.Item)?.ID)
+        {
+            _accessReader.LogAccess((ent, reader), Loc.GetString("paid-vending-log-malfunction", ("item", item)));
+            return;
+        }
+
+        if (!sale.Logged)
+            return;
+
+        var buyer = sale.Buyer ?? Loc.GetString("paid-vending-log-unknown");
+        var entry = sale.Payment switch
+        {
+            VendingPayment.Card => Loc.GetString("paid-vending-log-card", ("buyer", buyer), ("item", item)),
+            VendingPayment.Cash => Loc.GetString("paid-vending-log-cash", ("buyer", buyer), ("item", item)),
+            _ => Loc.GetString("paid-vending-log-free", ("buyer", buyer), ("item", item)),
+        };
+        _accessReader.LogAccess((ent, reader), entry);
+    }
 
     protected override bool TryPay(Entity<PaidVendingMachineComponent> machine, EntityUid user, EntProtoId item, int price)
     {

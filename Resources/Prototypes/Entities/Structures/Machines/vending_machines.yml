@@ -209,6 +209,7 @@
     - KnifePlastic
     - FoodPlatePlastic
     - FoodPlateSmallPlastic
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: VendingMachineVisuals
     offState: off
   - type: Sprite
@@ -390,6 +391,7 @@
   - type: VendingMachine
     pack: CigaretteMachineInventory
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: VendingMachineVisuals
     ejectState: eject-unshaded
     denyState: deny-unshaded
@@ -417,6 +419,7 @@
   - type: VendingMachine
     pack: ClothesMateInventory
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: VendingMachineVisuals
     denyState: deny-unshaded
   - type: DatasetVocalizer
@@ -447,6 +450,7 @@
   - type: VendingMachine
     pack: WinterDrobeInventory
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: VendingMachineVisuals
     denyState: deny-unshaded
   - type: DatasetVocalizer
@@ -478,6 +482,7 @@
     pack: HotDrinksMachineInventory
     initialStockQuality: 0.33
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: VendingMachineEject
     ejectDelay: 5
     soundVend: /Audio/Machines/machine_vend_hot_drink.ogg
@@ -517,6 +522,7 @@
     pack: RobustSoftdrinksInventory
     initialStockQuality: 0.33
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: VendingMachineEject
     ejectDelay: 1.9
   - type: VendingMachineVisuals
@@ -660,6 +666,7 @@
     pack: ShamblersJuiceInventory
     initialStockQuality: 0.33
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: VendingMachineEject
     ejectDelay: 1.9
   - type: VendingMachineVisuals
@@ -692,6 +699,7 @@
     pack: PwrGameInventory
     initialStockQuality: 0.33
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: VendingMachineEject
     ejectDelay: 1.9
   - type: VendingMachineVisuals
@@ -726,6 +734,7 @@
     pack: DrGibbInventory
     initialStockQuality: 0.33
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: VendingMachineEject
     ejectDelay: 1.9
   - type: VendingMachineVisuals
@@ -770,6 +779,7 @@
     pack: SmiteInventory
     initialStockQuality: 0.33
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: VendingMachineEject
     ejectDelay: 1.9
   - type: VendingMachineVisuals
@@ -852,6 +862,7 @@
     pack: DiscountDansInventory
     initialStockQuality: 0.33
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: DatasetVocalizer
     dataset: DiscountDansAds
   - type: SpeakOnUIClosed
@@ -1036,6 +1047,7 @@
   - type: VendingMachine
     pack: MegaSeedServitorInventory
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: VendingMachineVisuals
     ejectState: eject-unshaded
     denyState: deny-unshaded
@@ -1078,6 +1090,7 @@
     pack: GetmoreChocolateCorpInventory
     initialStockQuality: 0.33
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: VendingMachineVisuals
     ejectState: eject-unshaded
     denyState: deny-unshaded
@@ -1221,6 +1234,7 @@
     pack: BodaInventory
     initialStockQuality: 0.33
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: VendingMachineVisuals
     ejectState: eject-unshaded
     denyState: deny-unshaded
@@ -1253,6 +1267,7 @@
   - type: VendingMachine
     pack: AutoDrobeInventory
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: VendingMachineVisuals
     ejectState: eject-unshaded
     denyState: deny-unshaded
@@ -1288,6 +1303,7 @@
   - type: VendingMachine
     pack: VendomatInventory
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: VendingMachineVisuals
     ejectState: eject-unshaded
     denyState: deny-unshaded
@@ -1354,6 +1370,7 @@
   - type: VendingMachine
     pack: YouToolInventory
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: VendingMachineVisuals
     ejectState: eject-unshaded
     denyState: deny-unshaded
@@ -1381,6 +1398,7 @@
   - type: VendingMachine
     pack: GoodCleanFunInventory
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: VendingMachineEject
     ejectDelay: 1.8
   - type: VendingMachineVisuals
@@ -1414,6 +1432,7 @@
     pack: ChangInventory
     initialStockQuality: 0.33
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: DatasetVocalizer
     dataset: ChangAds
   - type: SpeakOnUIClosed
@@ -1481,6 +1500,7 @@
     pack: DonutInventory
     initialStockQuality: 0.33
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: DatasetVocalizer
     dataset: DonutAds
   - type: SpeakOnUIClosed
@@ -2083,6 +2103,7 @@
   - type: VendingMachine
     pack: PrideDrobeInventory
   - type: PaidVendingMachine # Polonium: items with a vending price are paid from the personal account
+  - type: AccessReader # Polonium: keeps the log of dispensed items for the LogProbe, open to everyone
   - type: DatasetVocalizer
     dataset: PrideDrobeAds
   - type: SpeakOnUIClosed

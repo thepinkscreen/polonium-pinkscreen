@@ -23,6 +23,11 @@ paid-vending-screen-card = PŁACISZ KARTĄ
 paid-vending-screen-cash = PŁACISZ GOTÓWKĄ
 paid-vending-screen-pay = GOTÓWKA ALBO KARTA
 paid-vending-screen-credit = GOTÓWKA: { $amount }
+paid-vending-log-card = { $buyer }: { $item }, karta
+paid-vending-log-cash = { $buyer }: { $item }, gotówka
+paid-vending-log-free = { $buyer }: { $item }, za darmo
+paid-vending-log-malfunction = awaria, wydano: { $item }
+paid-vending-log-unknown = nieznany
 vending-machine-keypad-price = { $price } sp
 vending-machine-keypad-price-tooltip = Cena: { $price } spesos, płatne kartą ID.
 

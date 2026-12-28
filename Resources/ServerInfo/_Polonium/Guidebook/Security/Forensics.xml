@@ -25,6 +25,8 @@ SPDX-License-Identifier: AGPL-3.0-or-later
 
   Warto wsponieć że imiona wydobyte z aplikacji nie zawsze są w 100% trafne, ponieważ biorą imię od ID, a nie bezpośrednio od użytkownika. Na przykład jeśli ktoś otworzył śluze bez ID to imię będzie "Nieznany".
 
+  Sonda czyta też logi płatnych automatów: kto, kiedy i co z nich wziął oraz co automat wyrzucił po włamaniu.
+
   <Box>
     <GuideEntityEmbed Entity="LockerDetective"/>
     <GuideEntityEmbed Entity="LogProbeCartridge"/>

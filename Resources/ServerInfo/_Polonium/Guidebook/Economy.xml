@@ -130,6 +130,8 @@ Bez gotówki albo karty z kontem i bez dość pieniędzy płatnej pozycji nie ku
 
 Uważaj na kartę: kto ją ma, może przyłożyć ją do automatu i płacić bez PIN-u. Obcy zakup zobaczysz w historii konta.
 
+Płatny automat pamięta 20 ostatnio wydanych przedmiotów. Detektyw odczyta je sondą logów: godzinę, nazwisko z karty ID kupującego, przedmiot i sposób płatności. Kupujący bez karty ID jest zapisany jako nieznany, a przedmiot wyrzucony przez zhakowany automat albo po impulsie EMP jako awaria, bez nazwiska. Przecięcie przewodu logów wyłącza zapis, a impuls wyłącza go na 30 sekund i zostawia w logach ślad.
+
 ## Terminal płatniczy
 Kucharz i barman zaczynają z terminalem płatniczym w plecaku. Kolejne kupuje się w logistyce, w skrzyni z dwoma terminalami.
 

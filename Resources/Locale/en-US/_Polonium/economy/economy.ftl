@@ -23,6 +23,11 @@ paid-vending-screen-card = PAYING BY CARD
 paid-vending-screen-cash = PAYING IN CASH
 paid-vending-screen-pay = CASH OR CARD
 paid-vending-screen-credit = CASH: { $amount }
+paid-vending-log-card = { $buyer }: { $item }, card
+paid-vending-log-cash = { $buyer }: { $item }, cash
+paid-vending-log-free = { $buyer }: { $item }, free
+paid-vending-log-malfunction = malfunction, dispensed: { $item }
+paid-vending-log-unknown = unknown
 vending-machine-keypad-price = { $price } sp
 vending-machine-keypad-price-tooltip = Price: { $price } spesos, paid with your ID card.
 
