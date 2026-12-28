@@ -17,6 +17,8 @@ using Content.Shared.FixedPoint;
 using Content.Shared._Polonium.Economy;
 using Content.Shared.Cargo.Components;
 using Content.Shared.Cargo.Prototypes;
+using Content.Shared.CartridgeLoader;
+using Content.Shared.CartridgeLoader.Cartridges;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
@@ -42,6 +44,7 @@ public sealed class PaidVendingTest : GameTest
     private static readonly ProtoId<JobPrototype> Engineer = "StationEngineer";
     private static readonly ProtoId<CargoAccountPrototype> Service = "Service";
     private static readonly EntProtoId IdCard = "PassengerIDCard";
+    private static readonly EntProtoId DetectivePda = "DetectivePDA";
     private static readonly EntProtoId Mob = "MobHuman";
     private static readonly EntProtoId Cigs = "VendingMachineCigs";
     private static readonly EntProtoId CigPack = "CigPackGreen";
@@ -563,6 +566,53 @@ public sealed class PaidVendingTest : GameTest
             damageable.TryChangeDamage(machine, new DamageSpecifier(blunt, FixedPoint2.New(90)), ignoreResistances: true);
             Assert.That(vendComp.Broken, "The machine still breaks.");
             Assert.That(Stock(), Is.EqualTo(start), "Breaking throws nothing out of a paid machine.");
+        });
+    }
+
+    /// <summary>
+    /// A PDA with an ID card inside pays, unless LogProbe is open: then it reads the machine's log.
+    /// </summary>
+    [Test]
+    public async Task OpenLogProbeScansInsteadOfPaying()
+    {
+        var server = Pair.Server;
+        var entMan = server.EntMan;
+        var map = await Pair.CreateTestMap();
+
+        var loader = entMan.System<CartridgeLoaderSystem>();
+        var interaction = entMan.System<SharedInteractionSystem>();
+        var hands = entMan.System<SharedHandsSystem>();
+
+        await server.WaitAssertion(() =>
+        {
+            var station = entMan.Spawn();
+            entMan.AddComponent<StationDataComponent>(station);
+            entMan.AddComponent<StationBankAccountComponent>(station);
+            var personalBank = entMan.AddComponent<PersonalBankComponent>(station);
+            entMan.System<ServerStationSystem>().AddGridToStation(station, map.Grid);
+
+            var user = entMan.SpawnEntity(Mob, new MapCoordinates(Vector2.Zero, map.MapId));
+            var machine = entMan.SpawnEntity(Cigs, new EntityCoordinates(map.Grid, Vector2.Zero));
+            var coords = entMan.GetComponent<TransformComponent>(machine).Coordinates;
+            var paid = entMan.GetComponent<PaidVendingMachineComponent>(machine);
+            var reader = entMan.GetComponent<AccessReaderComponent>(machine);
+            entMan.System<AccessReaderSystem>().LogAccess((machine, reader), "Anna Nowak");
+
+            var pda = entMan.SpawnEntity(DetectivePda, coords);
+            Assert.That(entMan.System<SharedIdCardSystem>().TryGetIdCard(pda, out var card), "The PDA must have a card to pay with.");
+            entMan.System<PersonalBankSystem>().OpenAccount((station, personalBank), "Anna Nowak", Engineer, card!.Value, null, null);
+            Assert.That(hands.TryPickupAnyHand(user, pda));
+
+            var loaderComp = entMan.GetComponent<CartridgeLoaderComponent>(pda);
+            var probe = loader.TryGetProgram<LogProbeCartridgeComponent>((pda, loaderComp))!.Value;
+            loader.ActivateProgram((pda, loaderComp), probe);
+            interaction.InteractUsing(user, pda, machine, coords, false, false);
+            Assert.That(probe.Comp.PulledAccessLogs.Select(log => log.Accessor), Is.EqualTo(new[] { "Anna Nowak" }));
+            Assert.That(paid.Cards, Is.Empty, "Scanning isn't paying.");
+
+            loader.DeactivateProgram((pda, loaderComp), probe);
+            interaction.InteractUsing(user, pda, machine, coords, false, false);
+            Assert.That(paid.Cards, Does.ContainKey(user), "With LogProbe closed the PDA pays.");
         });
     }
 

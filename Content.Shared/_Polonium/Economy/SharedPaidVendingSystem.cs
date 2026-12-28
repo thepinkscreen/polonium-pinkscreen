@@ -2,6 +2,8 @@ using Content.Shared._Polonium.Access;
 using Content.Shared._Polonium.VendingMachines;
 using Content.Shared.Access.Systems;
 using Content.Shared.Cargo.Components;
+using Content.Shared.CartridgeLoader;
+using Content.Shared.CartridgeLoader.Cartridges;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Examine;
 using Content.Shared.Hands.EntitySystems;
@@ -138,6 +140,7 @@ public abstract partial class SharedPaidVendingSystem : EntitySystem
     /// <summary>
     /// Cash put in switches the user to paying with cash and is added to the cash already inside, like the slot machine
     /// does. A tapped ID card, or a PDA with one, switches the user to paying with that card. Both open the machine.
+    /// A PDA with LogProbe open doesn't pay, it reads the log.
     /// </summary>
     private void OnInteractUsing(Entity<PaidVendingMachineComponent> ent, ref InteractUsingEvent args)
     {
@@ -186,6 +189,10 @@ public abstract partial class SharedPaidVendingSystem : EntitySystem
             OpenMachine(ent, args.User);
             return;
         }
+
+        // A PDA with LogProbe open scans the machine's log, even with an ID card inside. Handling it here would stop the scan.
+        if (TryComp<CartridgeLoaderComponent>(args.Used, out var loader) && HasComp<LogProbeCartridgeComponent>(loader.ActiveProgram))
+            return;
 
         if (!_idCard.TryGetIdCard(args.Used, out var card))
             return;
