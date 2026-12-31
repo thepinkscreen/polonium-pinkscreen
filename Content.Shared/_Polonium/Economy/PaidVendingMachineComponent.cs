@@ -6,9 +6,8 @@ namespace Content.Shared._Polonium.Economy;
 
 /// <summary>
 /// Makes a vending machine charge for every item that has a price in a <see cref="VendingPriceTierPrototype"/>.
-/// The buyer pays either with cash put into the machine or with an ID card tapped on it; the last of the two
-/// the buyer used decides, separately for everyone at the machine. Items without a price stay free. Items the machine throws out on its own (wires, EMP)
-/// are free too.
+/// The buyer pays with the cash they put into the machine or, if they have none inside, with the ID card they hold
+/// or wear. Items without a price stay free. Items the machine throws out on its own (wires, EMP) are free too.
 /// </summary>
 [RegisterComponent, NetworkedComponent, AutoGenerateComponentState, Access(typeof(SharedPaidVendingSystem))]
 public sealed partial class PaidVendingMachineComponent : Component
@@ -31,14 +30,6 @@ public sealed partial class PaidVendingMachineComponent : Component
     /// </summary>
     [DataField]
     public bool AllItemsFree;
-
-    /// <summary>
-    /// The ID card each user tapped on the machine to pay with, which pays as long as they still carry it.
-    /// A user's entry goes when they close the machine's window or put cash in. Users without one pay with
-    /// the cash inside the machine.
-    /// </summary>
-    [AutoNetworkedField]
-    public Dictionary<EntityUid, EntityUid> Cards = new();
 
     /// <summary>
     /// Who put the cash inside. Only they pay with it and take it back, and it comes back to them when they close

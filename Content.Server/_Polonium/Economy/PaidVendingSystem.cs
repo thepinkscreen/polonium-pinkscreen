@@ -16,8 +16,8 @@ using Robust.Shared.Prototypes;
 namespace Content.Server._Polonium.Economy;
 
 /// <summary>
-/// Takes the price from the cash put into the machine, or from the personal account of the ID card the buyer tapped
-/// on it, without a PIN, like a contactless card. The money goes to the department account of the machine's station.
+/// Takes the price from the cash put into the machine, or from the personal account of the ID card the buyer holds
+/// or wears, without a PIN, like a contactless card. The money goes to the department account of the machine's station.
 /// </summary>
 public sealed partial class PaidVendingSystem : SharedPaidVendingSystem
 {
@@ -30,7 +30,6 @@ public sealed partial class PaidVendingSystem : SharedPaidVendingSystem
     [Dependency] private PersonalBankSystem _bank = default!;
     [Dependency] private SharedPopupSystem _popup = default!;
     [Dependency] private SharedStackSystem _stack = default!;
-    [Dependency] private SharedTransformSystem _transform = default!;
     [Dependency] private SharedUserInterfaceSystem _ui = default!;
     [Dependency] private SharedVendingMachineSystem _vending = default!;
     [Dependency] private StationSystem _station = default!;
@@ -88,8 +87,8 @@ public sealed partial class PaidVendingSystem : SharedPaidVendingSystem
     {
         var itemName = _proto.TryIndex(item, out var itemProto) ? itemProto.Name : item.Id;
 
-        if (machine.Comp.Cards.TryGetValue(user, out var card))
-            return TryPayByCard(machine, user, card, item, itemName, price);
+        if (TryGetPayingCard(machine, user, out var card))
+            return TryPayByCard(machine, user, card.Value, item, itemName, price);
 
         var credit = GetCreditFor(machine, user);
         if (credit == 0)
@@ -120,14 +119,6 @@ public sealed partial class PaidVendingSystem : SharedPaidVendingSystem
 
     private bool TryPayByCard(Entity<PaidVendingMachineComponent> machine, EntityUid user, EntityUid card, EntProtoId item, string itemName, int price)
     {
-        // The card stays tapped while the window is open, so it may have been handed over in the meantime.
-        if (Deleted(card) || !_transform.ContainsEntity(user, card))
-        {
-            ForgetCard(machine, user);
-            Refuse(machine, user, Loc.GetString("paid-vending-card-gone"));
-            return false;
-        }
-
         if (!_bank.TryGetCardAccount(card, out var bank, out var account))
         {
             Refuse(machine, user, Loc.GetString("paid-vending-no-account"));
@@ -172,18 +163,6 @@ public sealed partial class PaidVendingSystem : SharedPaidVendingSystem
 
         _popup.PopupEntity(message, machine, user);
         _ui.ServerSendUiMessage(machine.Owner, VendingMachineUiKey.Key, new PaidVendResultMessage(true), user);
-    }
-
-    protected override void OnCardTapped(Entity<PaidVendingMachineComponent> machine, EntityUid user, EntityUid card)
-    {
-        if (!_bank.TryGetCardAccount(card, out _, out var account))
-        {
-            ForgetCard(machine, user);
-            _popup.PopupEntity(Loc.GetString("paid-vending-no-account"), machine, user);
-            return;
-        }
-
-        _popup.PopupEntity(Loc.GetString("paid-vending-card-tapped", ("number", account.Number)), machine, user);
     }
 
     private void Refuse(EntityUid machine, EntityUid user, string message)

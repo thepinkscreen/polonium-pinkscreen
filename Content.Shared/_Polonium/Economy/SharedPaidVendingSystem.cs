@@ -1,5 +1,7 @@
+using System.Diagnostics.CodeAnalysis;
 using Content.Shared._Polonium.Access;
 using Content.Shared._Polonium.VendingMachines;
+using Content.Shared.Access.Components;
 using Content.Shared.Access.Systems;
 using Content.Shared.Cargo.Components;
 using Content.Shared.CartridgeLoader;
@@ -20,7 +22,7 @@ namespace Content.Shared._Polonium.Economy;
 
 /// <summary>
 /// Prices of items in paid vending machines and how the buyer pays: cash put into the machine's cash slot,
-/// or an ID card tapped on the machine. The server takes the money before the vend starts.
+/// or, without it, the ID card they hold or wear. The server takes the money before the vend starts.
 /// The client never predicts a paid vend, because only the server knows the balance.
 /// </summary>
 public abstract partial class SharedPaidVendingSystem : EntitySystem
@@ -130,17 +132,21 @@ public abstract partial class SharedPaidVendingSystem : EntitySystem
     }
 
     /// <summary>
-    /// Whether the user tapped a card on the machine and pays with it.
+    /// The ID card the user pays with: the one in their active hand, also inside a PDA, otherwise the one in their ID slot.
+    /// Cash goes first, so there is none while the user has cash in the machine.
     /// </summary>
-    public bool PaysByCard(PaidVendingMachineComponent machine, EntityUid user)
+    /// <remarks>
+    /// The access log finds the buyer's name the same way, so it always names the card that paid.
+    /// </remarks>
+    public bool TryGetPayingCard(Entity<PaidVendingMachineComponent> machine, EntityUid user, [NotNullWhen(true)] out Entity<IdCardComponent>? card)
     {
-        return machine.Cards.ContainsKey(user);
+        card = null;
+        return GetCreditFor(machine, user) == 0 && _idCard.TryFindIdCard(user, out card);
     }
 
     /// <summary>
-    /// Cash put in switches the user to paying with cash and is added to the cash already inside, like the slot machine
-    /// does. A tapped ID card, or a PDA with one, switches the user to paying with that card. Both open the machine.
-    /// A PDA with LogProbe open doesn't pay, it reads the log.
+    /// Cash put in is added to the cash already inside, like the slot machine does, and opens the machine.
+    /// An ID card, or a PDA with one, only opens it. A PDA with LogProbe open reads the log instead.
     /// </summary>
     private void OnInteractUsing(Entity<PaidVendingMachineComponent> ent, ref InteractUsingEvent args)
     {
@@ -152,7 +158,6 @@ public abstract partial class SharedPaidVendingSystem : EntitySystem
             if (!_itemSlots.TryGetSlot(ent.Owner, CashSlot, out var slot))
                 return;
 
-            // Only cash the machine takes switches the user away from their card.
             if (slot.Item is not { } cash)
             {
                 // Like ItemSlots itself, it drops the cash first, as the hand won't let it go straight into the slot.
@@ -165,7 +170,6 @@ public abstract partial class SharedPaidVendingSystem : EntitySystem
                     return;
 
                 args.Handled = true;
-                ForgetCard(ent, args.User);
                 SetCashOwner(ent, args.User);
                 OpenMachine(ent, args.User);
                 return;
@@ -183,7 +187,6 @@ public abstract partial class SharedPaidVendingSystem : EntitySystem
                 return;
 
             args.Handled = true;
-            ForgetCard(ent, args.User);
             SetCashOwner(ent, args.User);
             _audio.PlayPredicted(slot.InsertSound, ent.Owner, args.User);
             OpenMachine(ent, args.User);
@@ -194,20 +197,16 @@ public abstract partial class SharedPaidVendingSystem : EntitySystem
         if (TryComp<CartridgeLoaderComponent>(args.Used, out var loader) && HasComp<LogProbeCartridgeComponent>(loader.ActiveProgram))
             return;
 
-        if (!_idCard.TryGetIdCard(args.Used, out var card))
+        if (!_idCard.TryGetIdCard(args.Used, out _))
             return;
 
         args.Handled = true;
-        ent.Comp.Cards[args.User] = card.Value;
-        Dirty(ent);
         OpenMachine(ent, args.User);
-
-        OnCardTapped(ent, args.User, card.Value);
     }
 
     /// <summary>
-    /// Opens the machine for whoever pays. Closing it ends the card payment and gives the cash back, so paying without
-    /// an open window would leave the cash owned by someone who walked away.
+    /// Opens the machine for whoever pays. Closing it gives the cash back, so putting cash in without an open window
+    /// would leave the cash owned by someone who walked away.
     /// </summary>
     private void OpenMachine(Entity<PaidVendingMachineComponent> ent, EntityUid user)
     {
@@ -217,30 +216,15 @@ public abstract partial class SharedPaidVendingSystem : EntitySystem
     }
 
     /// <summary>
-    /// Tells the user which account the tapped card pays from, or that it can't pay. Only the server knows the accounts.
-    /// </summary>
-    protected virtual void OnCardTapped(Entity<PaidVendingMachineComponent> machine, EntityUid user, EntityUid card)
-    {
-    }
-
-    /// <summary>
-    /// The card payment lasts while the user has the machine open, and the change comes back when they close it.
+    /// The change comes back when the user closes the machine.
     /// </summary>
     private void OnUiClosed(Entity<PaidVendingMachineComponent> ent, ref BoundUIClosedEvent args)
     {
-        ForgetCard(ent, args.Actor);
-
         if (!_net.IsServer || ent.Comp.CashOwner != args.Actor)
             return;
 
         // The server gives the cash back: a closed window isn't predicted.
         TryReturnCash(ent, args.Actor);
-    }
-
-    protected void ForgetCard(Entity<PaidVendingMachineComponent> ent, EntityUid user)
-    {
-        if (ent.Comp.Cards.Remove(user))
-            Dirty(ent);
     }
 
     private void OnEjectCash(Entity<PaidVendingMachineComponent> ent, ref PaidVendEjectCashMessage args)
@@ -362,13 +346,15 @@ public abstract partial class SharedPaidVendingSystem : EntitySystem
 
         // the client never predicts a paid vend, see TryPay
         args.Unpredicted = true;
+        // Checked before paying, because spending the last of the cash would make it look like a card payment.
+        var byCard = TryGetPayingCard(ent, user, out _);
         if (!TryPay(ent, user, args.Item, price))
         {
             args.Cancelled = true;
             return;
         }
 
-        OnSold(ent, user, args.Item, PaysByCard(ent.Comp, user) ? VendingPayment.Card : VendingPayment.Cash);
+        OnSold(ent, user, args.Item, byCard ? VendingPayment.Card : VendingPayment.Cash);
     }
 
     /// <summary>
@@ -398,7 +384,7 @@ public abstract partial class SharedPaidVendingSystem : EntitySystem
     }
 
     /// <summary>
-    /// Takes the price from the user's account. Returns false to stop the vend.
+    /// Takes the price from the user's cash or account. Returns false to stop the vend.
     /// </summary>
     protected abstract bool TryPay(Entity<PaidVendingMachineComponent> machine, EntityUid user, EntProtoId item, int price);
 }

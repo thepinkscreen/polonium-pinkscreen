@@ -97,7 +97,7 @@ public sealed partial class VendingMachineKeypadMenu : FancyWindow
     public event Action? OnEjectCash;
 
     // what the wallet screen shows, so its labels change only when the machine does
-    private bool? _walletByCard;
+    private string? _walletCardName;
     private int _walletCredit = -1;
 
     public VendingMachineKeypadMenu()
@@ -507,8 +507,8 @@ public sealed partial class VendingMachineKeypadMenu : FancyWindow
     /// Shows the server's answer to this user's payment. Another customer's purchase never sends one here.
     /// </summary>
     /// <summary>
-    /// Shows on a paid machine whether the user pays by card or with the cash inside, and how much cash is inside.
-    /// Cash and the tapped card change outside this window, so it is checked every frame.
+    /// Shows on a paid machine how the user pays: with the cash inside and how much there is, or whose card pays.
+    /// Cash and the card in the user's hand change outside this window, so it is checked every frame.
     /// </summary>
     private void UpdateWallet()
     {
@@ -519,18 +519,26 @@ public sealed partial class VendingMachineKeypadMenu : FancyWindow
         }
 
         var system = _entManager.System<PaidVendingSystem>();
-        var byCard = User is { } user && system.PaysByCard(paid, user);
-        var credit = User is { } owner ? system.GetCreditFor((VendingMachineOwner, paid), owner) : 0;
-        if (byCard == _walletByCard && credit == _walletCredit)
+        var credit = 0;
+        string? cardName = null;
+        if (User is { } user)
+        {
+            credit = system.GetCreditFor((VendingMachineOwner, paid), user);
+            if (system.TryGetPayingCard((VendingMachineOwner, paid), user, out var card))
+                cardName = card.Value.Comp.FullName ?? _entManager.GetComponent<MetaDataComponent>(card.Value).EntityName;
+        }
+
+        if (cardName == _walletCardName && credit == _walletCredit)
             return;
 
-        _walletByCard = byCard;
+        _walletCardName = cardName;
         _walletCredit = credit;
         WalletPanel.Visible = true;
-        WalletModeLabel.Text = Loc.GetString(byCard
+        WalletModeLabel.Text = Loc.GetString(cardName != null
             ? "paid-vending-screen-card"
             : credit > 0 ? "paid-vending-screen-cash" : "paid-vending-screen-pay");
-        WalletCreditLabel.Text = Loc.GetString("paid-vending-screen-credit", ("amount", credit));
+        WalletCreditLabel.Text = cardName ?? Loc.GetString("paid-vending-screen-credit", ("amount", credit));
+        WalletCreditLabel.ToolTip = cardName;
         EjectCashButton.Disabled = credit == 0;
     }
 

@@ -22,6 +22,7 @@ using Content.Shared.CartridgeLoader.Cartridges;
 using Content.Shared.Containers.ItemSlots;
 using Content.Shared.Hands.EntitySystems;
 using Content.Shared.Interaction;
+using Content.Shared.Inventory;
 using Content.Shared.Stacks;
 using Content.Shared.Mind;
 using Content.Shared.Roles;
@@ -129,8 +130,8 @@ public sealed class PaidVendingTest : GameTest
     }
 
     /// <summary>
-    /// A carried card pays only once it was tapped on the machine. Then buying a priced item takes the price from
-    /// the card's account and pays it to Service. Without enough money nothing is vended and nothing is charged.
+    /// Buying a priced item takes the price from the account of the card in hand and pays it to Service. Without enough
+    /// money nothing is vended and nothing is charged. Cash inside goes first, and too little of it is refused.
     /// </summary>
     [Test]
     public async Task PurchaseChargesAccount()
@@ -190,11 +191,6 @@ public sealed class PaidVendingTest : GameTest
             var startBalance = account.Balance;
 
             vending.AuthorizedVend(machine, user, InventoryType.Regular, CigPack, vendComp);
-            Assert.That(vendComp.Inventory[CigPack].Amount, Is.EqualTo(startStock), "A carried card doesn't pay until it is tapped.");
-            Assert.That(account.Balance, Is.EqualTo(startBalance));
-
-            Tap(machine);
-            vending.AuthorizedVend(machine, user, InventoryType.Regular, CigPack, vendComp);
             Assert.That(vendComp.Inventory[CigPack].Amount, Is.EqualTo(startStock - 1));
             Assert.That(account.Balance, Is.EqualTo(startBalance - price));
             Assert.That(account.History.Last().Kind, Is.EqualTo(PersonalBankTransactionKind.Purchase));
@@ -202,33 +198,117 @@ public sealed class PaidVendingTest : GameTest
 
             var poorComp = entMan.GetComponent<VendingMachineComponent>(poorMachine);
             account.Balance = price - 1;
-            Tap(poorMachine);
 
             vending.AuthorizedVend(poorMachine, user, InventoryType.Regular, CigPack, poorComp);
             Assert.That(poorComp.Inventory[CigPack].Amount, Is.EqualTo(startStock), "Nothing is vended without enough money.");
             Assert.That(account.Balance, Is.EqualTo(price - 1), "Nothing is charged for a refused vend.");
             Assert.That(cargo.GetBalanceFromAccount(station, Service), Is.EqualTo(price));
 
+            // Cash inside goes first and is never topped up from the account.
+            account.Balance = startBalance;
             var cash = entMan.SpawnEntity(Cash, entMan.GetComponent<TransformComponent>(user).Coordinates);
+            entMan.System<SharedStackSystem>().SetCount(cash, price - 1);
             Assert.That(entMan.System<SharedHandsSystem>().TryPickupAnyHand(user, cash));
             interaction.InteractUsing(user, cash, poorMachine, entMan.GetComponent<TransformComponent>(poorMachine).Coordinates, false, false);
-            Assert.That(paid.PaysByCard(entMan.GetComponent<PaidVendingMachineComponent>(poorMachine), user), Is.False,
-                "Putting cash in switches the user from the card to cash.");
-        });
+            vending.AuthorizedVend(poorMachine, user, InventoryType.Regular, CigPack, poorComp);
+            Assert.That(poorComp.Inventory[CigPack].Amount, Is.EqualTo(startStock), "Too little cash is refused, even with money in the account.");
+            Assert.That(account.Balance, Is.EqualTo(startBalance));
+            Assert.That(paid.GetCredit(poorMachine), Is.EqualTo(price - 1));
 
-        void Tap(EntityUid target)
-        {
-            interaction.InteractUsing(user, card, target, entMan.GetComponent<TransformComponent>(target).Coordinates, false, false);
-            Assert.That(paid.PaysByCard(entMan.GetComponent<PaidVendingMachineComponent>(target), user), "The tapped card pays.");
-        }
+            entMan.EventBus.RaiseLocalEvent(poorMachine,
+                new PaidVendEjectCashMessage { Actor = user, UiKey = VendingMachineUiKey.Key });
+            vending.AuthorizedVend(poorMachine, user, InventoryType.Regular, CigPack, poorComp);
+            Assert.That(poorComp.Inventory[CigPack].Amount, Is.EqualTo(startStock - 1), "With the cash taken out the card pays.");
+            Assert.That(account.Balance, Is.EqualTo(startBalance - price));
+        });
     }
 
     /// <summary>
-    /// Everyone at the machine keeps their own payment: another user tapping a card or putting cash in doesn't end
-    /// the first user's card payment, so the first user's purchase still comes from their account, not the cash inside.
+    /// The card in the active hand pays before the one in the ID slot, and the access log names it. When it can't pay,
+    /// the purchase is refused instead of falling back to the other card.
     /// </summary>
     [Test]
-    public async Task TwoUsersKeepTheirOwnCards()
+    public async Task HeldCardPaysBeforeWornCard()
+    {
+        var server = Pair.Server;
+        var entMan = server.EntMan;
+        var map = await Pair.CreateTestMap();
+
+        var bank = entMan.System<PersonalBankSystem>();
+        var paid = entMan.System<PaidVendingSystem>();
+        var vending = entMan.System<SharedVendingMachineSystem>();
+        var hands = entMan.System<SharedHandsSystem>();
+        var idCards = entMan.System<SharedIdCardSystem>();
+
+        EntityUid user = default, heldCard = default, machine = default;
+        VendingMachineComponent vendComp = default!;
+        PersonalBankAccount heldAccount = default!, wornAccount = default!;
+
+        await server.WaitPost(() =>
+        {
+            var coords = new MapCoordinates(Vector2.Zero, map.MapId);
+            var station = entMan.Spawn();
+            entMan.AddComponent<StationDataComponent>(station);
+            entMan.AddComponent<StationBankAccountComponent>(station);
+            var personalBank = entMan.AddComponent<PersonalBankComponent>(station);
+            entMan.System<ServerStationSystem>().AddGridToStation(station, map.Grid);
+
+            user = entMan.SpawnEntity(Mob, coords);
+            (heldCard, heldAccount) = SpawnCard("Anna Nowak");
+            (var wornCard, wornAccount) = SpawnCard("Jan Kowalski");
+            Assert.That(entMan.System<InventorySystem>().TryEquip(user, wornCard, "id", force: true));
+            Assert.That(hands.TryPickupAnyHand(user, heldCard));
+            Assert.That(hands.GetActiveItem(user), Is.EqualTo(heldCard));
+
+            machine = entMan.SpawnEntity(Cigs, new EntityCoordinates(map.Grid, Vector2.Zero));
+            vendComp = entMan.GetComponent<VendingMachineComponent>(machine);
+            entMan.System<SharedPowerReceiverSystem>().SetNeedsPower(machine, false);
+
+            (EntityUid, PersonalBankAccount) SpawnCard(string name)
+            {
+                var card = entMan.SpawnEntity(IdCard, coords);
+                Assert.That(idCards.TryChangeFullName(card, name));
+                return (card, bank.OpenAccount((station, personalBank), name, Engineer, card, null, null));
+            }
+        });
+        await Pair.RunTicksSync(5);
+
+        await server.WaitAssertion(() =>
+        {
+            var price = paid.GetPrice(CigPack)!.Value;
+            var startStock = vendComp.Inventory[CigPack].Amount;
+            heldAccount.Balance = price - 1;
+            wornAccount.Balance = price;
+
+            Buy();
+            Assert.That(vendComp.Inventory[CigPack].Amount, Is.EqualTo(startStock), "The worn card doesn't cover for the held one.");
+            Assert.That(wornAccount.Balance, Is.EqualTo(price));
+
+            heldAccount.Balance = price;
+            Buy();
+            Assert.That(heldAccount.Balance, Is.Zero, "The held card pays.");
+            Assert.That(wornAccount.Balance, Is.EqualTo(price));
+        });
+        await Pair.RunSeconds(3);
+
+        await server.WaitAssertion(() =>
+        {
+            Assert.That(entMan.GetComponent<AccessReaderComponent>(machine).AccessLog.Single().Accessor,
+                Does.Contain("Anna Nowak"), "The log names the card that paid.");
+
+            Assert.That(hands.TryDrop(user, heldCard));
+            Buy();
+            Assert.That(wornAccount.Balance, Is.Zero, "Without a held card the worn one pays.");
+        });
+
+        void Buy() => vending.AuthorizedVend(machine, user, InventoryType.Regular, CigPack, vendComp);
+    }
+
+    /// <summary>
+    /// Someone else's cash inside doesn't matter: only its owner pays with it, everyone else pays with their own card.
+    /// </summary>
+    [Test]
+    public async Task CardPaysNextToSomeoneElsesCash()
     {
         var server = Pair.Server;
         var entMan = server.EntMan;
@@ -243,7 +323,7 @@ public sealed class PaidVendingTest : GameTest
         var mindSystem = entMan.System<SharedMindSystem>();
 
         EntityUid machine = default;
-        EntityUid alice = default, aliceCard = default, bob = default, bobCard = default;
+        EntityUid alice = default, aliceCard = default, bob = default;
         PersonalBankAccount aliceAccount = default!, bobAccount = default!;
 
         await server.WaitPost(() =>
@@ -256,7 +336,7 @@ public sealed class PaidVendingTest : GameTest
             entMan.System<ServerStationSystem>().AddGridToStation(station, map.Grid);
 
             (alice, aliceCard, aliceAccount) = SpawnCustomer("Anna Nowak");
-            (bob, bobCard, bobAccount) = SpawnCustomer("Jan Kowalski");
+            (bob, _, bobAccount) = SpawnCustomer("Jan Kowalski");
 
             machine = entMan.SpawnEntity(Cigs, new EntityCoordinates(map.Grid, Vector2.Zero));
             power.SetNeedsPower(machine, false);
@@ -283,21 +363,17 @@ public sealed class PaidVendingTest : GameTest
             var aliceStart = aliceAccount.Balance;
             var bobStart = bobAccount.Balance;
 
-            interaction.InteractUsing(alice, aliceCard, machine, coords, false, false);
-            interaction.InteractUsing(bob, bobCard, machine, coords, false, false);
-            Assert.That(paid.PaysByCard(paidComp, alice), "Another user's card doesn't end the first user's card payment.");
-            Assert.That(paid.PaysByCard(paidComp, bob));
-
             var cash = entMan.SpawnEntity(Cash, entMan.GetComponent<TransformComponent>(bob).Coordinates);
             Assert.That(hands.TryPickupAnyHand(bob, cash));
             interaction.InteractUsing(bob, cash, machine, coords, false, false);
-            Assert.That(paid.PaysByCard(paidComp, bob), Is.False, "Cash switches only the user who put it in.");
-            Assert.That(paid.PaysByCard(paidComp, alice));
+            Assert.That(paid.TryGetPayingCard((machine, paidComp), bob, out _), Is.False, "Whoever put cash in pays with it.");
+            Assert.That(paid.TryGetPayingCard((machine, paidComp), alice, out var card));
+            Assert.That(card!.Value.Owner, Is.EqualTo(aliceCard));
 
             vending.AuthorizedVend(machine, alice, InventoryType.Regular, CigPack, vendComp);
-            Assert.That(aliceAccount.Balance, Is.EqualTo(aliceStart - price), "The first user still pays from their account.");
+            Assert.That(aliceAccount.Balance, Is.EqualTo(aliceStart - price), "The other user pays from their account.");
             Assert.That(bobAccount.Balance, Is.EqualTo(bobStart));
-            Assert.That(paid.GetCredit(machine), Is.EqualTo(100), "The other user's cash stays in the machine.");
+            Assert.That(paid.GetCredit(machine), Is.EqualTo(100), "The cash stays in the machine.");
         });
     }
 
@@ -570,37 +646,30 @@ public sealed class PaidVendingTest : GameTest
     }
 
     /// <summary>
-    /// A PDA with an ID card inside pays, unless LogProbe is open: then it reads the machine's log.
+    /// A PDA with an ID card inside opens the machine, unless LogProbe is open: then it reads the machine's log.
     /// </summary>
     [Test]
-    public async Task OpenLogProbeScansInsteadOfPaying()
+    public async Task OpenLogProbeScansMachine()
     {
         var server = Pair.Server;
         var entMan = server.EntMan;
         var map = await Pair.CreateTestMap();
 
         var loader = entMan.System<CartridgeLoaderSystem>();
+        var ui = entMan.System<SharedUserInterfaceSystem>();
         var interaction = entMan.System<SharedInteractionSystem>();
         var hands = entMan.System<SharedHandsSystem>();
 
         await server.WaitAssertion(() =>
         {
-            var station = entMan.Spawn();
-            entMan.AddComponent<StationDataComponent>(station);
-            entMan.AddComponent<StationBankAccountComponent>(station);
-            var personalBank = entMan.AddComponent<PersonalBankComponent>(station);
-            entMan.System<ServerStationSystem>().AddGridToStation(station, map.Grid);
-
             var user = entMan.SpawnEntity(Mob, new MapCoordinates(Vector2.Zero, map.MapId));
             var machine = entMan.SpawnEntity(Cigs, new EntityCoordinates(map.Grid, Vector2.Zero));
             var coords = entMan.GetComponent<TransformComponent>(machine).Coordinates;
-            var paid = entMan.GetComponent<PaidVendingMachineComponent>(machine);
             var reader = entMan.GetComponent<AccessReaderComponent>(machine);
             entMan.System<AccessReaderSystem>().LogAccess((machine, reader), "Anna Nowak");
 
             var pda = entMan.SpawnEntity(DetectivePda, coords);
-            Assert.That(entMan.System<SharedIdCardSystem>().TryGetIdCard(pda, out var card), "The PDA must have a card to pay with.");
-            entMan.System<PersonalBankSystem>().OpenAccount((station, personalBank), "Anna Nowak", Engineer, card!.Value, null, null);
+            Assert.That(entMan.System<SharedIdCardSystem>().TryGetIdCard(pda, out _), "The PDA must have a card inside.");
             Assert.That(hands.TryPickupAnyHand(user, pda));
 
             var loaderComp = entMan.GetComponent<CartridgeLoaderComponent>(pda);
@@ -608,11 +677,11 @@ public sealed class PaidVendingTest : GameTest
             loader.ActivateProgram((pda, loaderComp), probe);
             interaction.InteractUsing(user, pda, machine, coords, false, false);
             Assert.That(probe.Comp.PulledAccessLogs.Select(log => log.Accessor), Is.EqualTo(new[] { "Anna Nowak" }));
-            Assert.That(paid.Cards, Is.Empty, "Scanning isn't paying.");
+            Assert.That(ui.IsUiOpen(machine, VendingMachineUiKey.Key, user), Is.False, "Scanning doesn't open the machine.");
 
             loader.DeactivateProgram((pda, loaderComp), probe);
             interaction.InteractUsing(user, pda, machine, coords, false, false);
-            Assert.That(paid.Cards, Does.ContainKey(user), "With LogProbe closed the PDA pays.");
+            Assert.That(ui.IsUiOpen(machine, VendingMachineUiKey.Key, user), "With LogProbe closed the PDA opens the machine.");
         });
     }
 
